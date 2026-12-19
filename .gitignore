@@ -1,0 +1,14 @@
+/.lake
+
+# LaTeX build files
+docs/*.aux
+docs/*.log
+docs/*.out
+docs/*.toc
+docs/*.synctex.gz
+docs/*.fls
+docs/*.fdb_latexmk
+docs/*.bbl
+docs/*.bcf
+docs/*.blg
+docs/*.run.xml

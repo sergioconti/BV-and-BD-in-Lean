@@ -1,0 +1,25 @@
+name = "bv_and_bd"
+version = "0.1.0"
+keywords = ["math"]
+allowNonModules = true  # files do not use the `module` system; silences Lake's per-import warnings
+defaultTargets = ["BV", "BD", "Showcase"]
+
+[leanOptions]
+pp.unicode.fun = true # pretty-prints `fun a ↦ b`
+relaxedAutoImplicit = false
+weak.linter.mathlibStandardSet = true
+maxSynthPendingDepth = 3
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.36.0"
+
+[[lean_lib]]
+name = "BV"
+
+[[lean_lib]]
+name = "BD"
+
+[[lean_lib]]
+name = "Showcase"

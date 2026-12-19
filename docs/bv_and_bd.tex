@@ -1,0 +1,413 @@
+\documentclass[11pt,a4paper]{article}
+% Compiles with pdflatex (or lualatex). Unicode characters in Lean names are mapped below; add a
+% \newunicodechar line when a new character appears.
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+\fi
+\usepackage{lmodern}
+\usepackage{newunicodechar}
+\newunicodechar{Ω}{\ensuremath{\Omega}}
+\newunicodechar{Λ}{\ensuremath{\Lambda}}
+\newunicodechar{σ}{\ensuremath{\sigma}}
+\newunicodechar{φ}{\ensuremath{\varphi}}
+\newunicodechar{ξ}{\ensuremath{\xi}}
+\newunicodechar{δ}{\ensuremath{\delta}}
+\newunicodechar{μ}{\ensuremath{\mu}}
+\newunicodechar{ψ}{\ensuremath{\psi}}
+\newunicodechar{ℝ}{\ensuremath{\mathbb{R}}}
+\newunicodechar{𝓗}{\ensuremath{\mathcal{H}}}
+\newunicodechar{∂}{\ensuremath{\partial}}
+\newunicodechar{⊤}{\ensuremath{\top}}
+\newunicodechar{∘}{\ensuremath{\circ}}
+\newunicodechar{×}{\ensuremath{\times}}
+\newunicodechar{ₗ}{\ensuremath{{}_l}}
+\newunicodechar{ᵥ}{\ensuremath{{}_v}}
+\newunicodechar{₁}{\ensuremath{{}_1}}
+\newunicodechar{₂}{\ensuremath{{}_2}}
+\newunicodechar{⁻}{\ensuremath{{}^-}}
+\newunicodechar{¹}{\ensuremath{{}^1}}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={BV and BD in Lean (overview)}, pdfauthor={Sergio Conti}}
+\usepackage{xcolor}
+\usepackage{booktabs,array,longtable,tikz}
+\usetikzlibrary{positioning,arrows.meta}
+
+\usepackage[backend=biber,style=alphabetic,sorting=anyt,
+  maxbibnames=99,giveninits=true,isbn=false,url=false,doi=false]{biblatex}
+\newbibmacro{linktitle}[1]{%
+  \iffieldundef{doi}
+    {\iffieldundef{eprint}
+      {\iffieldundef{url}{#1}{\href{\thefield{url}}{#1}}}
+      {\href{https://arxiv.org/abs/\thefield{eprint}}{#1}}}
+    {\href{https://doi.org/\thefield{doi}}{#1}}}
+\DeclareFieldFormat*{title}{\usebibmacro{linktitle}{\mkbibemph{#1}}}
+% \DeclareFieldFormat{journaltitle}{#1}
+\DeclareFieldFormat[article]{volume}{\mkbibbold{#1}}
+\DeclareFieldFormat{pages}{#1}
+\renewbibmacro{in:}{\ifentrytype{article}{}{\printtext{\bibstring{in}\intitlepunct}}}
+\addbibresource{refs.bib}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\leanfile}[1]{\noindent\emph{File:} \texttt{#1}\par\medskip}
+% several files, comma separated
+\newcommand{\leanfiles}[1]{{\raggedright\noindent\emph{Files:} \texttt{#1}\par}\medskip}
+% Lean names; line breaks allowed after underscores.
+\newcommand{\lean}[1]{{\def\_{\textunderscore\allowbreak}\texttt{\textcolor{blue!50!black}{#1}}}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\D}{\mathcal{D}}
+\newcommand{\Cc}{C_c}
+\newcommand{\dv}{\operatorname{div}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\fint}{\mathop{\kern-0.9ex\raisebox{.2ex}{$\scriptstyle-$}\kern-1.1ex\int}\nolimits}
+
+\title{BV and BD in Lean\\[2pt]
+\large An overview}
+\author{Sergio Conti\\[2mm]
+\normalsize\em Institut f\"ur Angewandte Mathematik,
+Universit\"at Bonn,\\
+\normalsize\em 53115 Bonn, Germany\\[1mm]
+\tt{sergio.conti@uni-bonn.de}
+}
+
+\date{19 December 2026}
+
+
+\sloppy
+\emergencystretch=3em
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\texttt{BV} and \texttt{BD} are two Lean~4 libraries, built on Mathlib (\texttt{v4.36.0}), on
+functions of bounded variation and of bounded deformation, with the geometric measure theory they
+need. This note describes their structure, conventions and main results. Precise statements, Lean
+names and proof sketches are in the companion document \texttt{bv\_and\_bd\_reference.tex}
+(below: \emph{the reference}).
+\end{abstract}
+
+\tableofcontents
+
+%=====================================================================
+\section{Introduction}
+
+The library \texttt{BV} (about 150 files) develops the theory of functions of bounded variation and
+of sets of finite perimeter, roughly along the lines of the monograph of Ambrosio, Fusco and
+Pallara~\cite{AFP2000} and of Evans--Gariepy~\cite{EvansGariepy1992}: the derivative measure, approximation and compactness, the
+decomposition of $Df$, the classical inequalities, the coarea formula, De Giorgi's structure theory
+of the reduced boundary, the fine properties of $BV$ functions, the chain rule, traces, slicing and
+Ambrosio's compactness theorem in $SBV$. Along the way it proves results of geometric measure
+theory that are not in Mathlib, among them the isodiametric inequality, the normalization of
+Hausdorff measure, and the Besicovitch--Federer projection theorem in codimension one.
+
+This library was generated as an ingredient for other projects I am working on. Since it covers basic material which might be useful to many other people I decided to make it public separately. I expect it to keep growing as more general theorems on the topic are needed.
+
+The library \texttt{BD} (18 files) builds on \texttt{BV} and develops functions of bounded
+deformation on $\R^n$: the symmetrized derivative $Eu$, null sets and lower semicontinuity of $|Eu|$,
+the Korn--Poincar\'e inequality, and the fact that $\mathcal H^{n-1}$-almost every point where $|Eu|$ has
+positive upper $(n-1)$-dimensional density is a jump point of $u$.
+
+Everything is formally proved: there is no \texttt{sorry}, and the only axioms are the three
+standard ones of Lean and Mathlib (\lean{propext}, \lean{Classical.choice}, \lean{Quot.sound}).
+The libraries contain about $2000$ declarations in about $40\,000$ lines.
+
+The key results are contained in the files
+\texttt{BV/Main.lean}  and \texttt{BD/Main.lean} and summarized in Section~\ref{sec:results}. For a selection of easy-to-understand statements
+see Section~\ref{sec:showcase}.
+Some details in the internal structure are given in Section~\ref{sec:setting} and Section~\ref{sec:structure}. A detailed presentation of the library is given in the companion document \cite{BV-BD-reference}.
+
+\paragraph{How to cite.} There are no new theorems and no accompanying paper. Please cite the repository
+\url{https://github.com/sergioconti/BV-and-BD-in-Lean}, pinned to the commit used; the libraries
+keep evolving, and names and statements may change.
+
+%=====================================================================
+\section{Main results}\label{sec:results}
+
+Throughout, $\Omega\subseteq\R^n$ is open and $n\ge2$ where needed. Measurability hypotheses are
+omitted. The notation ($S_f$, $J_f$, $f^\pm$, $\nu_f$, $\mathcal H^{n-1}$, \dots) is explained in
+Section~\ref{sec:setting}.
+The file \texttt{BV/Main.lean} states the main theorems on $\R^n$ with Lebesgue measure and the
+normalized Hausdorff measure (namespace \lean{BV.Euclidean}). The Lean names below refer to this file unless stated
+otherwise.
+
+\subsection{What to read first: the showcase}\label{sec:showcase}
+For a first look, the separate library \texttt{Showcase} contains a selection of key results phrased in a way that is easy to read directly.
+\texttt{Showcase/Statements.lean} imports only Mathlib, defines total variation, perimeter, points
+of density $\frac12$, approximate discontinuity and jump points from scratch on $\R^n$, and states
+six main results (derivative measure, coarea, De Giorgi--Federer with Gauss--Green,
+Federer--Vol'pert, Besicovitch--Federer, relative isoperimetric inequality) with Mathlib's Hausdorff
+measure \lean{μHE[n - 1]}. \texttt{Showcase/Proofs.lean} derives them from the library and prints
+their axioms.
+
+\texttt{Showcase/Glossary.lean} bridges the two: it characterizes every notion of the library that
+occurs in a statement of \texttt{BV/Main.lean} in plain Mathlib terms (chosen objects such as $|Df|$,
+the polar density, the Lebesgue decomposition, normals and traces with a uniqueness statement). The
+suggested reading order is \texttt{Showcase/Statements.lean}, the glossary, \texttt{BV/Main.lean}.
+
+\subsection{The derivative measure, approximation, compactness}
+For $f\in BV(\Omega)$ the distributional derivative is a finite $\R^n$-valued measure with
+$|Df|(\Omega)=V(f,\Omega)$ (\lean{totalVariation\_univ\_eq\_variation}); it has a polar
+decomposition $Df=\nu_f|Df|$ with $|\nu_f|=1$ (\lean{exists\_polar}). The proof goes through a
+Riesz representation theorem for order-bounded functionals, which is developed in general.
+Smooth functions are dense in the strict topology (Anzellotti--Giaquinta~\cite{AnzellottiGiaquinta1978},
+\lean{exists\_strict\_approx\_seq}),
+$BV(\Omega)$ is a Banach space, and bounded sequences have subsequences converging in
+$L^1_{\mathrm{loc}}(\Omega)$ (\lean{exists\_subseq\_tendsto}).
+
+\subsection{Decomposition and inequalities}
+$Df=\nabla f\,\mathcal L^n+D^sf$ with $|Df|(\Omega)=\int_\Omega|\nabla f|+|D^sf|(\Omega)$
+(\lean{variation\_eq\_lintegral\_add}); $D^sf$ splits into the Cantor part $D^cf$ and the jump part,
+which defines $SBV$, and $W^{1,1}\subseteq SBV$. $BV$ functions are approximately differentiable
+a.e.\ with approximate gradient $\nabla f$ (\lean{ae\_approxDifferentiable}). The Poincar\'e,
+Sobolev and Sobolev--Poincar\'e inequalities hold, the latter on balls with the exponent
+$n/(n-1)$ (\lean{exists\_eLpNorm\_sub\_setAverage\_ball\_le}), and imply the relative isoperimetric
+inequality (\lean{relative\_isoperimetric}).
+
+\subsection{Coarea and De Giorgi's theory}
+The coarea formula $|Df|(B)=\int_\R|D1_{\{f>t\}}|(B)\,dt$ holds for Borel sets $B$
+(\lean{BV.totalVariation\_eq\_lintegral\_levelFun}; for $B=\Omega$ it is
+\lean{variation\_eq\_lintegral\_perimeter\_superlevel}). For a set $A$ of finite perimeter the blow-ups at
+points of the reduced boundary converge to half spaces (\lean{blowup\_tendsto\_halfSpace}),
+$\partial^*A$ is countably rectifiable (\lean{reducedBoundary\_isCountablyRectifiable}), and
+\[
+  |D1_A|=\mathcal H^{n-1}\llcorner\partial^*A,\qquad
+  \int_A\partial_v\psi\,dx=-\int_{\partial^*A}\psi\,\langle\nu_A,v\rangle\,d\mathcal H^{n-1}
+\]
+(De Giorgi's structure theorem \lean{varPush\_eq\_restrict}, Gauss--Green \lean{gaussGreen}).
+Federer's theorem: $\partial^*A$ is contained in the set $A^{1/2}$ of points of density $1/2$, with
+$\mathcal H^{n-1}(A^{1/2}\setminus\partial^*A)=0$ (\lean{federer}). The constant in the structure
+theorem comes out as $\omega_{n-1}/2^{n-1}$, which requires the isodiametric inequality: the
+normalized Hausdorff measure $\mathcal H^n$ equals Lebesgue measure on $\R^n$.
+
+\subsection{Fine properties and the chain rule}
+For $f\in BV(\Omega)$ the approximate discontinuity set $S_f$ is countably $(n-1)$-rectifiable,
+$\mathcal H^{n-1}(S_f\setminus J_f)=0$ (Federer--Vol'pert, \lean{federerVolpert}), $|Df|$ vanishes on
+$\mathcal H^{n-1}$-null sets, and
+\[
+  Df\llcorner S_f=(f^+-f^-)\,\nu_f\,\mathcal H^{n-1}\llcorner S_f
+\]
+(\lean{lineDerivMeasure\_jump}). The theory is first developed for bounded $f$ and extended to
+unbounded functions by composition with $\arctan$. For Lipschitz $\varphi$, Vol'pert's chain rule
+\[
+  D(\varphi\circ f)=\varphi'(\tilde f)\,Df\llcorner(\Omega\setminus S_f)
+  +(\varphi(f^+)-\varphi(f^-))\,\nu_f\,\mathcal H^{n-1}\llcorner S_f
+\]
+holds (\lean{chainRule}), and splits into the absolutely continuous, Cantor and jump parts; in
+particular $SBV$ is stable under Lipschitz composition (\lean{isSBV\_comp}). For vector-valued $u$
+there are the polar decomposition with respect to the Frobenius norm, the Federer--Vol'pert
+theorem, $Du\llcorner S_u=(u^+-u^-)\otimes\nu_u\,\mathcal H^{n-1}\llcorner S_u$, and the chain rule
+for Lipschitz maps $\varphi$ of class $C^1$ (\lean{chainRule\_vec}).
+
+\subsection{Traces, slicing, Besicovitch--Federer}
+On bounded Lipschitz domains, $f\in BV(\Omega)$ has a trace at $\mathcal H^{n-1}$-a.e.\ boundary point
+(\lean{ae\_hasTrace}), with $\int_{\partial\Omega}|\tr f|\,d\mathcal H^{n-1}\le C\|f\|_{BV(\Omega)}$,
+the Gauss--Green formula with boundary term (\lean{gaussGreen\_trace}),
+$|D(f1_\Omega)|=|Df|+|\tr f|\,\mathcal H^{n-1}\llcorner\partial\Omega$, and an extension operator
+$BV(\Omega)\to BV(\R^n)$ with $|D(Tf)|(\partial\Omega)=0$ (\lean{exists\_extension}).
+
+For a direction $v$ and the slices $f^y(t)=f(y+tv)$, $y\perp v$: for a.e.\ $y$, $f^y\in BV$ of the
+slice of $\Omega$, and $D_vf(B)=\int Df^y(B^y)\,dy$, $|D_vf|(B)=\int|Df^y|(B^y)\,dy$
+(\lean{ae\_memBV\_slice}, \lean{lineDerivMeasure\_eq\_integral\_slice},
+\lean{lintegral\_varPush\_slice}). Conversely, integrability of the variations of the slices in
+the directions of a basis implies $f\in BV$ (\lean{memBV\_of\_slices}).
+
+If $A$ is purely $(n-1)$-unrectifiable with $\mathcal H^{n-1}(A)<\infty$, then its orthogonal
+projection onto $v^\perp$ is $\mathcal H^{n-1}$-null for a.e.\ $v$ (Besicovitch--Federer,
+\lean{besicovitchFederer}); the proof follows Mattila~\cite{Mattila1995}, and the result also holds for sets that are
+only purely unrectifiable with respect to Lipschitz graphs.
+
+\subsection{Compactness in \texorpdfstring{$SBV$}{SBV}}
+Let $|\Omega|<\infty$, $q>1$, and let $f_k\in SBV(\Omega)$ satisfy
+\[
+  |f_k|\le M,\qquad \int_\Omega|\nabla f_k|^q\,dx\le C,\qquad \mathcal H^{n-1}(S_{f_k})\le C.
+\]
+Then a subsequence converges in $L^1_{\mathrm{loc}}(\Omega)$ to some $g\in SBV(\Omega)$ with
+$\mathcal H^{n-1}(S_g)\le\liminf_k\mathcal H^{n-1}(S_{f_k})$ (Ambrosio~\cite{Ambrosio1989}, \lean{sbv\_compactness}); the
+closure statement holds for every $L^1_{\mathrm{loc}}$ limit. The proof avoids the weak convergence
+of the gradients, following an idea of Alberti and Mantegazza~\cite{AlbertiMantegazza1997}.
+
+\subsection{Functions of bounded deformation}
+For $u\colon\R^n\to\R^n$ and open $\Omega$, $Eu$ is the symmetric part of the distributional
+derivative, $u\in BD(\Omega)$ if $u\in L^1(\Omega)$ and $Eu$ is a finite measure; $|Eu|$ is taken
+with the Frobenius norm (namespace \lean{BD}, files in \texttt{BD/}; the names below refer to
+\texttt{BD/Main.lean}, namespace \lean{BD.Main}). The library proves that
+$|Eu|$ vanishes on $\mathcal H^{n-1}$-null sets (\lean{strainMeasure\_eq\_zero\_of\_hausdorff}), lower
+semicontinuity of $|Eu|$ under $L^1$ convergence (\lean{lowerSemicontinuous}), the Korn--Poincar\'e inequality on balls
+\[
+  \inf_{\rho\text{ rigid}}\int_{B_t}|u-\rho|\,dx\le C\,t\,|Eu|(B_t)
+\]
+(\lean{korn\_poincare}; with a direct proof, without compactness and without Korn's inequality in
+$L^p$), and that $\mathcal H^{n-1}$-almost every point of the set $\Theta_u$ where $|Eu|$ has positive upper
+$(n-1)$-density is a jump point of $u$, i.e.\ $\mathcal H^{n-1}(\Theta_u\setminus J_u)=0$
+(\lean{hausdorffMeasure\_densitySet\_diff\_jumpSet}; Kohn~\cite{Kohn1979},
+Ambrosio--Coscia--Dal Maso~\cite[Prop.~3.5]{ACD1997}).
+Its proof uses the Besicovitch--Federer theorem, one-sided traces on Lipschitz graphs, and the
+fact that $|Eu|$ vanishes on sets whose projections are null in a dense set of directions
+(\lean{strainMeasure\_eq\_zero\_of\_projection}).
+%=====================================================================
+\section{Setting and conventions}
+\label{sec:setting}
+\paragraph{The ambient space.} Most of \texttt{BV} works on an abstract finite-dimensional real
+normed space $E$ whose measure \lean{volume} is an additive Haar measure. From De Giorgi's theory on,
+$E$ is an inner product space. Functions are defined on all of $E$ and are considered on an open set
+$\Omega\subseteq E$ (\lean{Ω : Opens E}). The library \texttt{BD} works on
+$\R^n=$ \lean{EuclideanSpace ℝ (Fin n)}.
+
+\paragraph{Total variation.} Distributions are Mathlib's $\D'(\Omega,F)$. The total variation is
+\[
+  V(f,\Omega)=\sup\Big\{\int_E f\,\dv\Phi\,dx:\ \Phi\in\D(\Omega,E),\ \|\Phi\|\le1\Big\}
+\]
+(\lean{variation Ω f}), and $f\in BV(\Omega)$ (\lean{MemBV Ω f}) if $f\in L^1(\Omega)$ and
+$V(f,\Omega)<\infty$. For a non-Euclidean norm on $E$ this is the anisotropic total variation.
+The derivative $Df$ is a finite vector measure on $\Omega$ (seen as a space in its own right) with
+values in $E^*$, and $|Df|$ is its total variation measure.
+
+\paragraph{Vector-valued functions.} For $u\colon E\to F$ the total variation $|Du|$ is taken with
+respect to the Frobenius (Hilbert--Schmidt) norm, as usual in the calculus of variations; the
+operator norm version also exists.
+
+\paragraph{Hausdorff measure and constants.} Mathlib's Hausdorff measure $\mu H[s]$ is not
+normalized. Results on abstract $E$ are stated with $\mu H[n-1]$ and the constant
+$c=$ \lean{gaussGreenConst E}, which equals $\omega_{n-1}/2^{n-1}$ on $\R^n$, so that
+$c\,\mu H[n-1]=\mathcal H^{n-1}$ is the normalized measure (\lean{𝓗[n-1]}). The dimensional
+hypothesis $n\ge2$ appears in the abstract results as \lean{NNReal.HolderConjugate (finrank ℝ E) p}
+(Sobolev exponent $p=n/(n-1)$), in \texttt{BV/Main.lean} as $2\le n$.
+
+\paragraph{Fine properties.} $S_f$ is the approximate discontinuity set
+(\lean{approxDiscSet}), $J_f\subseteq S_f$ the set of approximate jump points (\lean{jumpSet}),
+$f^\pm$ the one-sided approximate limits (\lean{apLimsup}, \lean{apLiminf}), and $\tilde f$ the
+approximate limit.
+
+%=====================================================================
+\section{Structure}\label{sec:structure}
+
+The libraries are organized by mathematical content. Each directory of \texttt{BV/} is a layer;
+files only import files of the same or of lower layers (Figure~\ref{fig:layers}). A larger topic
+has a subdirectory and a file of the same name with its main theorem (for instance
+\texttt{DeGiorgi/BlowUp/} and \texttt{DeGiorgi/BlowUp.lean}).
+
+\begin{center}
+\small
+\begin{tabular}{@{}>{\ttfamily}l p{0.7\textwidth}@{}}
+\toprule
+\normalfont Directory & Contents \\
+\midrule
+ForMathlib & results without $BV$ content: Jordan decomposition and Riesz representation of
+  order-bounded functionals, Hahn--Banach through a linear map, measure approximation, \dots \\
+GMT & geometric measure theory without $BV$: approximate limits, isodiametric inequality,
+  normalization of Hausdorff measure, densities, rectifiable sets, Lipschitz graphs, the
+  Besicovitch--Federer projection theorem \\
+Basic & weak derivatives, $V(f,\Omega)$, the derivative measure $Df$, $|Df|(\Omega)=V(f,\Omega)$ \\
+Approx, Space & mollification, strict approximation; the Banach space $BV(\Omega)$, compactness \\
+Decomposition & Lebesgue and polar decomposition, Cantor and jump parts, $SBV$, $W^{1,1}$ \\
+Inequalities & Poincar\'e, Sobolev, Sobolev--Poincar\'e, Lipschitz maps, approximate
+  differentiability \\
+Perimeter & sets of finite perimeter, relative isoperimetric inequality, coarea formulas \\
+DeGiorgi & reduced boundary, blow-up, rectifiability, structure theorem, Gauss--Green, Federer \\
+Fine & Federer--Vol'pert theorem and jump part of $Df$ for bounded functions \\
+Vector & vector-valued functions: components, Frobenius total variation, polar decomposition \\
+Chain & Lipschitz composition, Vol'pert's chain rule (scalar and vector-valued), unbounded
+  functions \\
+Trace & Lipschitz domains, traces, Gauss--Green with traces, extension \\
+Slicing & one-dimensional slices and the characterization of $BV$ by slices \\
+SBV & Ambrosio's closure and compactness theorems \\
+\midrule
+\normalfont\texttt{BD/} & functions of bounded deformation \\
+\normalfont\texttt{Showcase/} & six main results stated in plain Mathlib \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  node distance=6mm and 7mm,
+  box/.style={draw, rounded corners, font=\ttfamily\small, inner sep=3pt},
+  dep/.style={-{Stealth[length=2mm]}}]
+\node[box] (fm) {ForMathlib};
+\node[box, right=of fm] (basic) {Basic};
+\node[box, right=of basic] (approx) {Approx};
+\node[box, right=of approx] (space) {Space};
+\node[box, below=of fm] (gmt) {GMT};
+\node[box, below=of basic] (dec) {Decomposition};
+\node[box, below=of space] (ineq) {Inequalities};
+\node[box, below=of ineq] (per) {Perimeter};
+\node[box, below=of per] (dg) {DeGiorgi};
+\node[box, left=of dg] (fine) {Fine};
+\node[box, left=of fine] (vec) {Vector};
+\node[box, below=of vec] (ch) {Chain};
+\node[box, left=of ch] (trc) {Trace};
+\node[box, below=of ch] (sbv) {SBV};
+\node[box, below=of dg] (sl) {Slicing};
+\draw[dep] (fm) -- (basic);
+\draw[dep] (fm) -- (gmt);
+\draw[dep] (basic) -- (approx);
+\draw[dep] (approx) -- (space);
+\draw[dep] (basic) -- (dec);
+\draw[dep] (gmt) -- (dec);
+\draw[dep] (space) -- (ineq);
+\draw[dep] (dec) -- (ineq);
+\draw[dep] (ineq) -- (per);
+\draw[dep] (per) -- (dg);
+\draw[dep] (dg) -- (fine);
+\draw[dep] (fine) -- (vec);
+\draw[dep] (fine) to[bend left=20] (ch);
+\draw[dep] (vec) -- (ch);
+\draw[dep] (ch) -- (trc);
+\draw[dep] (ch) -- (sbv);
+\draw[dep] (dg) -- (sl);
+\end{tikzpicture}
+\caption{Layers of the library \texttt{BV}; an arrow $X\to Y$ means that files in $Y$ import files in
+$X$ (arrows implied by transitivity are omitted). The library \texttt{BD} (not shown) builds on part
+of \texttt{BV}: it imports files from \texttt{Basic}, \texttt{GMT} and \texttt{Slicing} (and through
+them from \texttt{ForMathlib}, \texttt{Decomposition} and \texttt{DeGiorgi}), but nothing from
+\texttt{Fine}, \texttt{Vector}, \texttt{Chain}, \texttt{Trace} or \texttt{SBV}.}
+\label{fig:layers}
+\end{figure}
+
+
+%=====================================================================
+\section{Using the libraries}
+
+The Lake package is \texttt{bv\_and\_bd}, with the libraries \texttt{BV} and \texttt{BD}. To depend
+on it, add to \texttt{lakefile.toml}
+\begin{verbatim}
+[[require]]
+name = "bv_and_bd"
+git = "https://github.com/sergioconti/BV-and-BD-in-Lean"
+rev = "<commit>"
+\end{verbatim}
+and \texttt{import BV} or \texttt{import BD} (or individual files). The Mathlib version must match
+(\texttt{v4.36.0}). To build the libraries themselves: \texttt{lake exe cache get} followed by
+\texttt{lake build}.
+
+Lemmas are named in Mathlib style. Lemmas about the predicates of the library are in their
+namespaces and can be used with dot notation (e.g.\ \lean{hf.exists\_strict\_approx\_seq} for
+\lean{hf : MemBV Ω f}).
+
+\section*{Statement on the use of artificial intelligence}
+\addcontentsline{toc}{section}{Statement on the use of artificial intelligence}
+During the preparation of this work the author used the large language models Claude
+Opus 5.5 and Claude Sonnet 5.5 (Anthropic), accessed through the agentic coding tool Claude Code.
+The models were used (i) to write the entire Lean~4 formalization, with guidance
+from the author on the statements and the proof strategy, and (ii) to draft and revise the documentation, with guidance from the author. The proofs have been verified by the Lean proof checker.
+
+\section*{Acknowledgements}
+\addcontentsline{toc}{section}{Acknowledgements}
+This work was partially supported by Deutsche Forschungsgemeinschaft (DFG) through project CRC~1720 -- 539309657.
+
+\printbibliography[heading=bibintoc]
+
+\end{document}
