@@ -3,452 +3,368 @@ Copyright (c) 2026 Sergio Conti. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sergio Conti
 -/
-import BD.LipschitzTest
-import BD.Projection
-import BD.Trace.FlatLimit
-import BD.Trace.FlatJump
-import BD.Trace.Side
+import BD.Trace.Directional
 
 /-!
-# One-sided limits of `u·ξ` on a Lipschitz graph
+# Traces of `BD_loc` fields on a Lipschitz graph
 
-Let `Γ = lipGraph e g` and let `ξ` be a transversal unit vector. In the chart `Ψ` of
-`exists_graphChart`, `G = (u·ξ) ∘ Ψ` satisfies `∂_t G = quad(σ, ξ) m` (with Lipschitz test
-functions, `IsStrain.integral_direction_lipschitz`), so `HasVertDeriv` holds on boxes
-`U × (-δ, δ)` whose image lies in `Ω`; countably many boxes cover `Γ ∩ Ω`. Hence `u·ξ` has limits
-on both sides of `Γ` at `ℋ^{n-1}`-a.e. point of `Γ ∩ Ω`, and `⟨σ ξ, ξ⟩ = 0` `m`-a.e. where the
-two limits agree.
+Let `Γ = lipGraph e g`, `U⁺ = {h > 0}`, `U⁻ = {h < 0}` (`h = graphHeight e g`), and let
+`u ∈ BD_loc(Ω)`. The one-sided traces `γ^± = sideTrace u U^±` are the limits of the averages of `u`
+over `B_{1/k}(x) ∩ U^±`; on `Ω` they agree with strongly measurable functions. At `ℋ^{n-1}`-a.e.
+`x ∈ Γ ∩ Ω`, `γ^±(x)` are the limits in mean of `u` on the two sides (`SideLimit`) and on the half
+balls with normals `±ν_Γ(x)` (`MeanLimit`), where `ν_Γ = graphNormal e g`.
+
+## Proof
+
+For a transversal unit vector `ξ`, `u·ξ` has one-sided limits `ℋ^{n-1}`-a.e. on `Γ ∩ Ω`
+(`IsStrain.sideLimit_inner`). A countable set of transversal directions contains a basis
+(`exists_transversal_directions`), so the vector limits exist
+(`exists_sideLimit_of_linearIndependent`); they are limits of averages, since both sides have
+positive lower density (`exists_lowerDensity_side`). At differentiability points of `h`, which are
+`ℋ^{n-1}`-almost all, `Γ` is flat and the side limits are limits on half balls
+(`SideLimit.meanLimit_halfBall`).
 
 ## Main declarations
 
-* `IsStrain.hasVertDeriv`: `HasVertDeriv` for `(u·ξ) ∘ Ψ` on a box.
-* `ae_tendsto_box_neg_of_trace`: box limits from below.
-* `sideLimit_of_tendsto_box`, `exists_lowerDensity_of_chart`: from boxes in the chart to balls.
-* `IsStrain.exists_null_box`: the statement on one box.
-* `IsStrain.sideLimit_inner`.
+* `exists_transversal_directions`: a countable set of transversal unit vectors containing a basis,
+  on which symmetric quadratic forms are determined.
+* `volume_lipGraph`: Lipschitz graphs are Lebesgue null.
+* `sideTrace u S x`: the limit of the averages of `u` over `B_{1/(k+1)}(x) ∩ S`.
+* `SideLimit.tendsto_setAverage`, `SideLimit.sideTrace_eq`: limits in mean are limits of averages.
+* `stronglyMeasurable_sideTrace`, `exists_stronglyMeasurable_sideTrace`: measurability.
+* `exists_lowerDensity_side`: the sides of `Γ` have positive lower density on `Γ`.
+* `IsStrain.ae_sideLimit_sideTrace`, `InBDloc.ae_sideLimit_sideTrace`: the traces `γ^±` are
+  one-sided limits and limits on half balls `ℋ^{n-1}`-a.e. on `Γ ∩ Ω`.
 -/
 
 open MeasureTheory Metric Set Filter Topology Module
-open scoped ENNReal NNReal RealInnerProductSpace ContDiff
+open scoped ENNReal NNReal RealInnerProductSpace
 
 noncomputable section
 
 namespace BD
 
-variable {n : ℕ} {Ω : Set (E n)} {u : E n → E n} {m : Measure (E n)} {σ : E n → Mat n}
+variable {n : ℕ} {Ω : Set (E n)} {u : E n → E n}
 
-/-- `M ↦ ⟨M ξ, ξ⟩` is continuous. -/
-theorem continuous_quad_left (ξ : E n) : Continuous fun M : Mat n ↦ quad M ξ := by
-  simp only [quad]
-  fun_prop
+/-! ### Transversal directions -/
 
-/-- The product of two bounded Lipschitz functions is Lipschitz. -/
-theorem lipschitzWith_mul_of_bounded {α : Type*} [PseudoMetricSpace α] {f g : α → ℝ}
-    {Kf Kg : ℝ≥0} (hf : LipschitzWith Kf f) (hg : LipschitzWith Kg g) {A B : ℝ}
-    (hA : ∀ x, |f x| ≤ A) (hB : ∀ x, |g x| ≤ B) :
-    ∃ K, LipschitzWith K fun x ↦ f x * g x := by
-  refine ⟨Real.toNNReal (A * Kg + B * Kf), LipschitzWith.of_dist_le_mul fun x y ↦ ?_⟩
-  have hA0 : 0 ≤ A := (abs_nonneg _).trans (hA x)
-  have hB0 : 0 ≤ B := (abs_nonneg _).trans (hB x)
-  rw [Real.coe_toNNReal _ (by positivity), Real.dist_eq]
-  have e : f x * g x - f y * g y = f x * (g x - g y) + g y * (f x - f y) := by ring
-  have h1 := hf.dist_le_mul x y
-  have h2 := hg.dist_le_mul x y
-  rw [Real.dist_eq] at h1 h2
-  rw [e]
-  calc |f x * (g x - g y) + g y * (f x - f y)|
-      ≤ |f x| * |g x - g y| + |g y| * |f x - f y| := by
-        rw [← abs_mul, ← abs_mul]; exact abs_add_le _ _
-    _ ≤ A * (Kg * dist x y) + B * (Kf * dist x y) := by
-        gcongr
-        · exact hA x
-        · exact hB y
-    _ = (A * Kg + B * Kf) * dist x y := by ring
+theorem isOpen_setOf_isTransversal (e : E n) (L : ℝ≥0) :
+    IsOpen {ξ : E n | BV.IsTransversal e L ξ} :=
+  isOpen_lt (continuous_const.mul (BV.projOrth e).continuous.norm)
+    (continuous_const.inner continuous_id)
 
+theorem isTransversal_smul {e : E n} {L : ℝ≥0} {ξ : E n} (h : BV.IsTransversal e L ξ) {c : ℝ}
+    (hc : 0 < c) : BV.IsTransversal e L (c • ξ) := by
+  unfold BV.IsTransversal at *
+  rw [map_smul, norm_smul, inner_smul_right, Real.norm_of_nonneg hc.le]
+  nlinarith
 
-/-- `⟨σ ξ, ξ⟩`, cut off where `‖σ‖ > 1`, so that it is bounded by `1` everywhere. -/
-def quadCut (σ : E n → Mat n) (ξ : E n) (x : E n) : ℝ :=
-  if ‖σ x‖ ≤ 1 then quad (σ x) ξ else 0
+theorem IsTransversal.ne_zero {e : E n} {L : ℝ≥0} {ξ : E n} (h : BV.IsTransversal e L ξ) :
+    ξ ≠ 0 := by
+  rintro rfl
+  simp [BV.IsTransversal] at h
 
-/-- `|quadCut σ ξ| ≤ 1`. -/
-theorem abs_quadCut_le (σ : E n → Mat n) {ξ : E n} (hξ : ‖ξ‖ = 1) (x : E n) :
-    |quadCut σ ξ x| ≤ 1 := by
-  unfold quadCut
-  split_ifs with h
-  · exact (abs_quad_le _ _).trans (by rw [hξ, one_pow, mul_one]; exact h)
-  · simp
+/-- A spanning set contains `n` linearly independent vectors. -/
+theorem exists_linearIndependent_fin_subset {D : Set (E n)}
+    (hD : Submodule.span ℝ D = ⊤) : ∃ b : Fin n → E n, LinearIndependent ℝ b ∧ ∀ i, b i ∈ D := by
+  obtain ⟨B, hBD, hspan, hli⟩ := exists_linearIndependent ℝ D
+  let bs : Basis B ℝ (E n) := Basis.mk hli (by rw [Subtype.range_coe, hspan, hD])
+  let : Fintype B := FiniteDimensional.fintypeBasisIndex bs
+  have hcard : Fintype.card B = n := by
+    rw [← Module.finrank_eq_card_basis bs, finrank_euclideanSpace_fin]
+  let eqv := Fintype.equivFinOfCardEq hcard
+  exact ⟨fun i ↦ (eqv.symm i : E n), hli.comp _ eqv.symm.injective, fun i ↦ hBD (eqv.symm i).2⟩
 
-/-- `quadCut σ ξ` is measurable. -/
-theorem measurable_quadCut (hσ : Measurable σ) (ξ : E n) : Measurable (quadCut σ ξ) :=
-  Measurable.ite (measurableSet_le hσ.norm measurable_const)
-    ((continuous_quad_left ξ).measurable.comp hσ) measurable_const
+/-- A set whose closure contains a nonempty open set spans. -/
+theorem span_eq_top_of_subset_closure {D U : Set (E n)} (hU : IsOpen U) (hne : U.Nonempty)
+    (hDU : U ⊆ closure D) : Submodule.span ℝ D = ⊤ := by
+  refine Submodule.eq_top_of_nonempty_interior' _ (hne.mono (interior_maximal ?_ hU))
+  exact hDU.trans (closure_minimal Submodule.subset_span
+    (Submodule.span ℝ D).isClosed_of_finiteDimensional)
 
-/-- `quadCut σ ξ = ⟨σ ξ, ξ⟩` `m`-almost everywhere. -/
-theorem IsStrain.ae_quadCut_eq (h : IsStrain Ω u m σ) (ξ : E n) :
-    ∀ᵐ x ∂m, quadCut σ ξ x = quad (σ x) ξ := by
-  filter_upwards [h.norm_eq_one] with x hx
-  simp [quadCut, hx]
+/-- A Lipschitz graph is Lebesgue null. -/
+theorem volume_lipGraph (hn : 1 ≤ n) {e : E n} (he : ‖e‖ = 1) {g : E n → ℝ} {L : ℝ≥0}
+    (hg : LipschitzWith L g) : volume (BV.lipGraph e g) = 0 := by
+  obtain ⟨J, hJ⟩ := BV.exists_isometry_orthogonal he (m := n - 1)
+    (by rw [finrank_euclideanSpace_fin]; omega)
+  have htr : BV.IsTransversal e L e := by
+    simp [BV.IsTransversal, BV.projOrth_self, he]
+  obtain ⟨Ψ, C, -, hΨ, -, hsign, -⟩ := BV.exists_graphChart he hg he htr J hJ
+    (by rw [finrank_euclideanSpace, Fintype.card_fin, finrank_euclideanSpace_fin]; omega)
+  rw [← hΨ.measure_preimage (BV.isClosed_lipGraph e hg.continuous).measurableSet.nullMeasurableSet]
+  refine measure_mono_null (t := univ ×ˢ {0}) (fun p hp ↦ ?_) ?_
+  · have h0 : BV.graphHeight e g (Ψ p) = 0 := hp
+    have h1 := hsign p
+    refine ⟨mem_univ _, ?_⟩
+    rcases lt_trichotomy p.2 0 with h | h | h
+    · exact absurd (h1.2.2 h) (by rw [h0]; exact lt_irrefl 0)
+    · exact h
+    · exact absurd (h1.1.2 h) (by rw [h0]; exact lt_irrefl 0)
+  · rw [Measure.volume_eq_prod, Measure.prod_prod, Real.volume_singleton, mul_zero]
 
-variable {W : Type*} [NormedAddCommGroup W] [InnerProductSpace ℝ W] [FiniteDimensional ℝ W]
-  [MeasurableSpace W] [BorelSpace W]
+/-- **Transversal directions**: a countable set `D` of transversal unit vectors that contains a
+basis and on which symmetric matrices are determined by their quadratic forms. -/
+theorem exists_transversal_directions {e : E n} (he : ‖e‖ = 1) (L : ℝ≥0) :
+    ∃ D : Set (E n), D.Countable ∧ (∀ ξ ∈ D, ‖ξ‖ = 1 ∧ BV.IsTransversal e L ξ) ∧
+      (∃ b : Fin n → E n, LinearIndependent ℝ b ∧ ∀ i, b i ∈ D) ∧
+      ∀ M : Mat n, (∀ i j, M (i, j) = M (j, i)) → (∀ ξ ∈ D, quad M ξ = 0) → M = 0 := by
+  set C := {ξ : E n | BV.IsTransversal e L ξ}
+  have hC : IsOpen C := isOpen_setOf_isTransversal e L
+  have heC : e ∈ C := by
+    simp [C, BV.IsTransversal, BV.projOrth_self, he]
+  set D := C ∩ range (TopologicalSpace.denseSeq (E n))
+  have hCD : C ⊆ closure D :=
+    (TopologicalSpace.denseRange_denseSeq (E n)).open_subset_closure_inter hC
+  set Du := (fun ξ : E n ↦ ‖ξ‖⁻¹ • ξ) '' D
+  have hDuc : Du.Countable := ((countable_range _).mono inter_subset_right).image _
+  have hDu : ∀ ξ ∈ Du, ‖ξ‖ = 1 ∧ BV.IsTransversal e L ξ := by
+    rintro _ ⟨ξ, hξ, rfl⟩
+    have h0 : ‖ξ‖ ≠ 0 := norm_ne_zero_iff.2 (IsTransversal.ne_zero hξ.1)
+    refine ⟨?_, isTransversal_smul hξ.1 (by positivity)⟩
+    rw [norm_smul, norm_inv, norm_norm, inv_mul_cancel₀ h0]
+  have hDDu : ∀ ξ ∈ D, ξ = ‖ξ‖ • (‖ξ‖⁻¹ • ξ) := fun ξ hξ ↦ by
+    rw [smul_smul, mul_inv_cancel₀ (norm_ne_zero_iff.2 (IsTransversal.ne_zero hξ.1)), one_smul]
+  have hspan : Submodule.span ℝ Du = ⊤ := by
+    refine eq_top_iff.2 ((span_eq_top_of_subset_closure hC ⟨e, heC⟩ hCD).symm.le.trans ?_)
+    refine Submodule.span_le.2 fun ξ hξ ↦ ?_
+    rw [hDDu ξ hξ]
+    exact Submodule.smul_mem _ _ (Submodule.subset_span ⟨ξ, hξ, rfl⟩)
+  refine ⟨Du, hDuc, hDu, exists_linearIndependent_fin_subset hspan, fun M hM hq ↦ ?_⟩
+  have hD0 : D ⊆ {ξ | quad M ξ = 0} := fun ξ hξ ↦ by
+    have := hq _ ⟨ξ, hξ, rfl⟩
+    rw [mem_ofPred_eq, hDDu ξ hξ, quad_smul, this, mul_zero]
+  exact quad_eq_zero_of_isOpen hM hC ⟨e, heC⟩ fun ξ hξ ↦
+    closure_minimal hD0 (isClosed_eq (continuous_quad _) continuous_const) (hCD hξ)
 
-/-- **`∂_t ((u·ξ) ∘ Ψ) = ⟨σ ξ, ξ⟩ m` in the chart.** On a box `B_δ(c) × (-δ, δ)` whose closure is
-mapped into `Ω` by a measure preserving chart `Ψ` that moves along `ξ` in the second variable,
-`G = (u·ξ) ∘ Ψ` satisfies `HasVertDeriv` with the measure `Ψ⁻¹_# m`. -/
-theorem IsStrain.hasVertDeriv (h : IsStrain Ω u m σ) (hΩ : IsOpen Ω)
-    (hu : LocallyIntegrableOn u Ω) {ξ : E n} (hξ : ‖ξ‖ = 1) {Ψ : W × ℝ ≃ₜ E n} {K₀ : ℝ≥0}
-    (hmp : MeasurePreserving Ψ volume volume) (hadd : ∀ y t s, Ψ (y, t) + s • ξ = Ψ (y, t + s))
-    (hlip : LipschitzWith K₀ Ψ.symm) {c : W} {δ : ℝ} (hδ : 0 < δ)
-    (hsub : Ψ '' (closedBall c δ ×ˢ Icc (-δ) δ) ⊆ Ω) :
-    HasVertDeriv (ball c δ) δ (fun p ↦ ⟪u (Ψ p), ξ⟫) (m.map Ψ.symm)
-      (fun p ↦ quadCut σ ξ (Ψ p)) := by
-  have hK' : IsCompact (Ψ '' (closedBall c δ ×ˢ Icc (-δ) δ)) :=
-    ((isCompact_closedBall c δ).prod isCompact_Icc).image Ψ.continuous
-  have hbox : ball c δ ×ˢ Ioo (-δ) δ ⊆ closedBall c δ ×ˢ Icc (-δ) δ :=
-    prod_mono ball_subset_closedBall Ioo_subset_Icc_self
-  refine ⟨isOpen_ball, hδ, ?_, ?_,
-    (measurable_quadCut h.measurable ξ).comp Ψ.continuous.measurable,
-    fun p ↦ abs_quadCut_le σ hξ _, ?_⟩
-  · have h1 : IntegrableOn (fun x ↦ ⟪u x, ξ⟫) (Ψ '' (closedBall c δ ×ˢ Icc (-δ) δ)) :=
-      (hu.integrableOn_compact_subset hsub hK').inner_const (𝕜 := ℝ) ξ
-    rw [← hmp.integrableOn_comp_preimage Ψ.measurableEmbedding, Ψ.preimage_image] at h1
-    exact h1.mono_set hbox
-  · rw [Ψ.symm.measurableEmbedding.map_apply, Ψ.preimage_symm]
-    exact (measure_mono (image_mono hbox)).trans_lt (h.finite_on_compacts _ hsub hK')
-  intro ψ hψ hψc hψU K L hK hKs
-  set Φ : W × ℝ → ℝ := fun p ↦ ψ p.1 * K p.2 with hΦ
-  have hKc : HasCompactSupport K := HasCompactSupport.intro (isCompact_Icc (a := -δ) (b := δ))
-    fun t ht ↦ image_eq_zero_of_notMem_tsupport fun h' ↦ ht (Ioo_subset_Icc_self (hKs h'))
-  obtain ⟨A, hA⟩ := hψc.exists_bound_of_continuous hψ.continuous
-  obtain ⟨B, hB⟩ := hKc.exists_bound_of_continuous hK.continuous
-  obtain ⟨Lψ, hLψ⟩ := hψ.lipschitzWith_of_hasCompactSupport hψc (by simp)
-  obtain ⟨LΦ, hLΦ⟩ := lipschitzWith_mul_of_bounded (f := fun p : W × ℝ ↦ ψ p.1)
-    (g := fun p : W × ℝ ↦ K p.2) (hLψ.comp LipschitzWith.prod_fst) (hK.comp LipschitzWith.prod_snd)
-    (A := A) (B := B) (fun p ↦ hA p.1) (fun p ↦ hB p.2)
-  have hsuppΦ : tsupport Φ ⊆ tsupport ψ ×ˢ tsupport K := by
-    refine closure_minimal (fun p hp ↦ ?_) ((isClosed_tsupport _).prod (isClosed_tsupport _))
-    have hp' : ψ p.1 * K p.2 ≠ 0 := hp
-    exact ⟨subset_tsupport _ (left_ne_zero_of_mul hp'),
-      subset_tsupport _ (right_ne_zero_of_mul hp')⟩
-  have htsupp : tsupport (Φ ∘ Ψ.symm) = Ψ '' tsupport Φ := by
-    rw [tsupport_comp_eq_preimage, Ψ.preimage_symm]
-  have hsupp' : tsupport (Φ ∘ Ψ.symm) ⊆ Ψ '' (ball c δ ×ˢ Ioo (-δ) δ) := by
-    rw [htsupp]
-    exact image_mono (hsuppΦ.trans (prod_mono hψU hKs))
-  have hcs : HasCompactSupport (Φ ∘ Ψ.symm) := by
-    refine IsCompact.of_isClosed_subset ((hψc.prod hKc).image Ψ.continuous) (isClosed_tsupport _) ?_
-    rw [htsupp]
-    exact image_mono hsuppΦ
-  have key := h.integral_direction_lipschitz hΩ hu ξ (hLΦ.comp hlip) hcs
-    (hsupp'.trans ((image_mono hbox).trans hsub))
-  have hline : ∀ x, lineDeriv ℝ (Φ ∘ Ψ.symm) x ξ =
-      ψ (Ψ.symm x).1 * deriv K (Ψ.symm x).2 := fun x ↦ by
-    have hx : ∀ s : ℝ, (Φ ∘ Ψ.symm) (x + s • ξ) = ψ (Ψ.symm x).1 * K (s + (Ψ.symm x).2) := by
-      intro s
-      have := hadd (Ψ.symm x).1 (Ψ.symm x).2 s
-      rw [Prod.mk.eta, Ψ.apply_symm_apply] at this
-      simp [Φ, this, add_comm]
-    rw [lineDeriv, funext hx, deriv_const_mul_field, deriv_comp_add_const, zero_add]
-  have hzero : ∀ p ∉ ball c δ ×ˢ Ioo (-δ) δ, ψ p.1 = 0 ∨ K p.2 = 0 ∧ deriv K p.2 = 0 := by
-    intro p hp
-    rw [mem_prod, not_and_or] at hp
-    rcases hp with hp | hp
-    · exact Or.inl (image_eq_zero_of_notMem_tsupport fun h' ↦ hp (hψU h'))
-    · have h' : p.2 ∉ tsupport K := fun h' ↦ hp (hKs h')
-      exact Or.inr ⟨image_eq_zero_of_notMem_tsupport h',
-        Function.notMem_support.1 fun h'' ↦ h' (support_deriv_subset h'')⟩
-  have hL : ∫ p in ball c δ ×ˢ Ioo (-δ) δ, ⟪u (Ψ p), ξ⟫ * (ψ p.1 * deriv K p.2) =
-      ∫ x, ⟪u x, ξ⟫ * lineDeriv ℝ (Φ ∘ Ψ.symm) x ξ := by
-    rw [setIntegral_eq_integral_of_forall_compl_eq_zero fun p hp ↦ ?_]
-    · have := hmp.integral_comp Ψ.measurableEmbedding
-        (fun x ↦ ⟪u x, ξ⟫ * (ψ (Ψ.symm x).1 * deriv K (Ψ.symm x).2))
-      simp only [Homeomorph.symm_apply_apply] at this
-      rw [this]
-      simp_rw [hline]
-    · rcases hzero p hp with h' | h' <;> simp [h']
-  have hR : ∫ p in ball c δ ×ˢ Ioo (-δ) δ, ψ p.1 * K p.2 * quadCut σ ξ (Ψ p) ∂m.map Ψ.symm =
-      ∫ x, (Φ ∘ Ψ.symm) x * quad (σ x) ξ ∂m := by
-    rw [setIntegral_eq_integral_of_forall_compl_eq_zero fun p hp ↦ ?_]
-    · rw [Ψ.symm.measurableEmbedding.integral_map]
-      refine integral_congr_ae ?_
-      filter_upwards [h.ae_quadCut_eq ξ] with x hx
-      simp [Φ, hx]
-    · rcases hzero p hp with h' | h' <;> simp [h']
-  rw [hL, hR, key]
+/-! ### The traces -/
 
+/-- The one-sided trace of `u` on the side `S` at `x`: the limit of the averages of `u` over
+`B_{1/(k+1)}(x) ∩ S` (an arbitrary value if they do not converge). -/
+def sideTrace (u : E n → E n) (S : Set (E n)) (x : E n) : E n :=
+  limUnder atTop fun k : ℕ ↦ ⨍ y in ball x ((k : ℝ) + 1)⁻¹ ∩ S, u y
 
-/-- `-t ∈ (-r, 0) ↔ t ∈ (0, r)`. -/
-theorem preimage_neg_Ioo_zero (r : ℝ) : (Neg.neg : ℝ → ℝ) ⁻¹' Ioo (-r) 0 = Ioo 0 r := by
-  ext t
-  simp only [mem_preimage, mem_Ioo]
-  constructor <;> intro h <;> constructor <;> linarith [h.1, h.2]
-
-/-- `-t ∈ (0, r] ↔ t ∈ [-r, 0)`. -/
-theorem preimage_neg_Ioc_zero (r : ℝ) : (Neg.neg : ℝ → ℝ) ⁻¹' Ioc 0 r = Ico (-r) 0 := by
-  ext t
-  simp only [mem_preimage, mem_Ioc, mem_Ico]
-  constructor <;> intro h <;> constructor <;> linarith [h.1, h.2]
-
-/-- **Box limits from below**: `ae_tendsto_box_of_trace` for the estimates of
-`HasVertDeriv.exists_trace_neg`, by the reflection `t ↦ -t`. -/
-theorem ae_tendsto_box_neg_of_trace {U : Set W} (hU : IsOpen U) {δ : ℝ} (hδ : 0 < δ)
-    {G : W × ℝ → ℝ} (hG : IntegrableOn G (U ×ˢ Ioo (-δ) δ)) {m : Measure (W × ℝ)}
-    (hm : m (U ×ˢ Ioo (-δ) δ) < ⊤) {γ : W → ℝ} (hγ : Measurable γ)
-    (h1 : ∀ V, IsOpen V → V ⊆ U → ∀ s ∈ Ioo 0 δ,
-      ∫⁻ y in V, ‖s⁻¹ * (∫ t in Ioo (-s) 0, G (y, t)) - γ y‖ₑ ≤ m (V ×ˢ Ico (-s) 0))
-    (h2 : ∀ V, IsOpen V → V ⊆ U → ∀ᵐ t, t ∈ Ioo (-δ) 0 →
-      ∫⁻ y in V, ‖G (y, t) - γ y‖ₑ ≤ m (V ×ˢ Ico t 0)) :
-    ∀ᵐ y₀ ∂(volume : Measure W), y₀ ∈ U →
-      Tendsto (fun r ↦ (∫⁻ p in ball y₀ r ×ˢ Ioo (-r) 0, ‖G p - γ y₀‖ₑ) /
-        ENNReal.ofReal r ^ (finrank ℝ W + 1)) (𝓝[>] 0) (𝓝 0) := by
-  let R : W × ℝ ≃ᵐ W × ℝ :=
-    MeasurableEquiv.prodCongr (MeasurableEquiv.refl W) (MeasurableEquiv.neg ℝ)
-  have hR : MeasurePreserving R volume volume := by
-    rw [Measure.volume_eq_prod]
-    exact (MeasurePreserving.id volume).prod (Measure.measurePreserving_neg volume)
-  have hneg := Measure.measurePreserving_neg (volume : Measure ℝ)
-  have hRp : ∀ (V : Set W) (I : Set ℝ), R ⁻¹' (V ×ˢ I) = V ×ˢ (Neg.neg ⁻¹' I) := fun V I ↦ rfl
-  have hRbox : R ⁻¹' (U ×ˢ Ioo (-δ) δ) = U ×ˢ Ioo (-δ) δ := by
-    rw [hRp]; congr 1; ext t; simp only [mem_preimage, mem_Ioo]
-    constructor <;> intro h <;> constructor <;> linarith [h.1, h.2]
-  have hint : ∀ y s, ∫ t in Ioo 0 s, (G ∘ R) (y, t) = ∫ t in Ioo (-s) 0, G (y, t) := fun y s ↦ by
-    rw [← hneg.setIntegral_preimage_emb (MeasurableEquiv.neg ℝ).measurableEmbedding
-      (fun t ↦ G (y, t)) (Ioo (-s) 0), preimage_neg_Ioo_zero]
-    rfl
-  have := ae_tendsto_box_of_trace hU hδ (G := G ∘ R) (m := m.map R) ?_ ?_ hγ ?_ ?_
-  · filter_upwards [this] with y₀ hy hy₀
-    refine (hy hy₀).congr' ?_
-    filter_upwards [self_mem_nhdsWithin] with r hr
-    congr 1
-    rw [← hR.setLIntegral_comp_preimage_emb R.measurableEmbedding (fun p ↦ ‖G p - γ y₀‖ₑ),
-      hRp, preimage_neg_Ioo_zero]
-    rfl
-  · have := (hR.integrableOn_comp_preimage R.measurableEmbedding).2 hG
-    rwa [hRbox] at this
-  · rwa [R.map_apply, hRbox]
-  · intro V hV hVU s hs
-    rw [R.map_apply, hRp, preimage_neg_Ioc_zero]
-    simp_rw [hint]
-    exact h1 V hV hVU s hs
-  · intro V hV hVU
-    filter_upwards [hneg.quasiMeasurePreserving.ae (h2 V hV hVU)] with t ht htI
-    rw [R.map_apply, hRp, preimage_neg_Ioc_zero]
-    exact ht ⟨by linarith [htI.2], by linarith [htI.1]⟩
-
-
-/-- Box limits in a chart give limits on one side, if `B_r(Ψ(y₀, 0)) ∩ S` lies in the image of the
-box `B_{Cr}(y₀) × I(Cr)`. -/
-theorem sideLimit_of_tendsto_box {Ψ : W × ℝ ≃ₜ E n} (hmp : MeasurePreserving Ψ volume volume)
-    (hW : finrank ℝ W + 1 = n) {C : ℝ} (hC : 0 < C) {f : E n → ℝ} {S : Set (E n)}
-    {I : ℝ → Set ℝ} {y₀ : W} {a : ℝ}
-    (hsub : ∀ r, 0 < r → ball (Ψ (y₀, 0)) r ∩ S ⊆ Ψ '' (ball y₀ (C * r) ×ˢ I (C * r)))
-    (hlim : Tendsto (fun r ↦ (∫⁻ p in ball y₀ r ×ˢ I r, ‖f (Ψ p) - a‖ₑ) /
-        ENNReal.ofReal r ^ (finrank ℝ W + 1)) (𝓝[>] 0) (𝓝 0)) :
-    SideLimit f S (Ψ (y₀, 0)) a := by
-  set F := fun r ↦ (∫⁻ p in ball y₀ r ×ˢ I r, ‖f (Ψ p) - a‖ₑ) /
-    ENNReal.ofReal r ^ (finrank ℝ W + 1) with hF
-  have hC' : Tendsto (fun r ↦ C * r) (𝓝[>] 0) (𝓝[>] 0) := by
-    refine tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within _ ?_ ?_
-    · have : Tendsto (fun r : ℝ ↦ C * r) (𝓝 0) (𝓝 (C * 0)) := tendsto_id.const_mul C
-      rw [mul_zero] at this
-      exact this.mono_left nhdsWithin_le_nhds
-    · filter_upwards [self_mem_nhdsWithin] with r (hr : 0 < r) using mul_pos hC hr
-  have h2 : Tendsto (fun r ↦ F (C * r) * ENNReal.ofReal C ^ n) (𝓝[>] 0) (𝓝 0) := by
-    have := ENNReal.Tendsto.mul_const (hlim.comp hC') (b := ENNReal.ofReal C ^ n)
-      (Or.inr (ENNReal.pow_ne_top ENNReal.ofReal_ne_top))
-    simpa using this
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds h2
+/-- **Limits in mean are limits of averages**, if `S` has positive lower density at `x`. -/
+theorem SideLimit.tendsto_setAverage {S : Set (E n)} {x a : E n}
+    (hf : ∀ᶠ r in 𝓝[>] 0, AEStronglyMeasurable u (volume.restrict (ball x r ∩ S)))
+    (ha : SideLimit u S x a)
+    (hS : ∃ c : ℝ≥0∞, 0 < c ∧ ∀ᶠ r in 𝓝[>] 0,
+      c * ENNReal.ofReal (r ^ n) ≤ volume (ball x r ∩ S)) :
+    Tendsto (fun r ↦ ⨍ y in ball x r ∩ S, u y) (𝓝[>] 0) (𝓝 a) := by
+  obtain ⟨c, hc, hS⟩ := hS
+  rw [tendsto_iff_edist_tendsto_0]
+  have hlim : Tendsto (fun r : ℝ ↦ c⁻¹ * ((∫⁻ y in ball x r ∩ S, ‖u y - a‖ₑ) /
+      ENNReal.ofReal (r ^ n))) (𝓝[>] 0) (𝓝 0) := by
+    simpa using ENNReal.Tendsto.const_mul ha (Or.inr (ENNReal.inv_ne_top.2 hc.ne'))
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hlim
     (Eventually.of_forall fun _ ↦ zero_le) ?_
-  filter_upwards [self_mem_nhdsWithin] with r (hr : 0 < r)
-  refine ENNReal.div_le_of_le_mul ?_
-  have hCr : 0 < C * r := mul_pos hC hr
-  calc ∫⁻ x in ball (Ψ (y₀, 0)) r ∩ S, ‖f x - a‖ₑ
-      ≤ ∫⁻ x in Ψ '' (ball y₀ (C * r) ×ˢ I (C * r)), ‖f x - a‖ₑ := lintegral_mono_set (hsub r hr)
-    _ = ∫⁻ p in ball y₀ (C * r) ×ˢ I (C * r), ‖f (Ψ p) - a‖ₑ :=
-        (hmp.setLIntegral_comp_emb Ψ.measurableEmbedding _ _).symm
-    _ = F (C * r) * ENNReal.ofReal (C * r) ^ (finrank ℝ W + 1) :=
-        (ENNReal.div_mul_cancel (by simp [hCr]) (by simp)).symm
-    _ = F (C * r) * ENNReal.ofReal C ^ n * ENNReal.ofReal (r ^ n) := by
-        rw [hW, ENNReal.ofReal_mul hC.le, mul_pow, ENNReal.ofReal_pow hr.le, mul_assoc]
+  have hfin : ∀ᶠ r in 𝓝[>] (0 : ℝ),
+      (∫⁻ y in ball x r ∩ S, ‖u y - a‖ₑ) / ENNReal.ofReal (r ^ n) < 1 :=
+    ha (Iio_mem_nhds zero_lt_one)
+  filter_upwards [hS, hf, hfin, self_mem_nhdsWithin] with r hr hfr hr1 (hr0 : 0 < r)
+  set s := ball x r ∩ S
+  have hrn : ENNReal.ofReal (r ^ n) ≠ 0 := (ENNReal.ofReal_pos.2 (pow_pos hr0 n)).ne'
+  have hs0 : volume s ≠ 0 := (lt_of_lt_of_le (ENNReal.mul_pos hc.ne' hrn) hr).ne'
+  have hst : volume s ≠ ∞ := (measure_mono inter_subset_left).trans_lt measure_ball_lt_top |>.ne
+  have hlt : ∫⁻ y in s, ‖u y - a‖ₑ < ∞ := by
+    have := (ENNReal.div_lt_iff (Or.inl hrn) (Or.inl ENNReal.ofReal_ne_top)).1 hr1
+    rw [one_mul] at this
+    exact this.trans ENNReal.ofReal_lt_top
+  have hca : IntegrableOn (fun _ ↦ a) s := integrableOn_const hst
+  have hi : IntegrableOn (fun y ↦ u y - a) s := ⟨hfr.sub aestronglyMeasurable_const, hlt⟩
+  have hu : IntegrableOn u s := by
+    convert hi.add hca using 1
+    ext y
+    simp
+  have e : (⨍ y in s, u y) - a = ⨍ y in s, (u y - a) := by
+    change _ = ⨍ y in s, (u - fun _ ↦ a : E n → E n) y
+    rw [setAverage_sub hu hca, setAverage_const hs0 hst]
+  rw [eDist_eq_eNorm_sub, e, setAverage_eq, eNorm_smul]
+  calc ‖(volume.real s)⁻¹‖ₑ * ‖∫ y in s, (u y - a)‖ₑ
+      ≤ (volume s)⁻¹ * ∫⁻ y in s, ‖u y - a‖ₑ := by
+        gcongr
+        · rw [Real.eNorm_eq_ofReal (inv_nonneg.2 measureReal_nonneg), measureReal_def,
+            ENNReal.ofReal_inv_of_pos (ENNReal.toReal_pos hs0 hst), ENNReal.ofReal_toReal hst]
+        · exact eNorm_integral_le_lintegral_eNorm _
+    _ ≤ (c * ENNReal.ofReal (r ^ n))⁻¹ * ∫⁻ y in s, ‖u y - a‖ₑ :=
+        mul_le_mul_left (ENNReal.inv_le_inv.2 hr) _
+    _ = c⁻¹ * ((∫⁻ y in s, ‖u y - a‖ₑ) / ENNReal.ofReal (r ^ n)) := by
+        rw [ENNReal.mul_inv (Or.inl hc.ne') (Or.inr hrn), div_eq_mul_inv]
+        ring
 
-/-- `S` has positive lower density at `Ψ(y₀, 0)` if it contains the images of the boxes
-`B_{r/C}(y₀) × I(r/C)`. -/
-theorem exists_lowerDensity_of_chart {Ψ : W × ℝ ≃ₜ E n} (hmp : MeasurePreserving Ψ volume volume)
-    (hW : finrank ℝ W + 1 = n) {C : ℝ} (hC : 0 < C) {S : Set (E n)} {I : ℝ → Set ℝ} {y₀ : W}
-    (hsub : ∀ r, 0 < r → Ψ '' (ball y₀ (r / C) ×ˢ I (r / C)) ⊆ ball (Ψ (y₀, 0)) r ∩ S)
-    (hI : ∀ s, 0 < s → volume (I s) = ENNReal.ofReal s) :
-    ∃ c : ℝ≥0∞, 0 < c ∧ ∀ᶠ r in 𝓝[>] 0,
-      c * ENNReal.ofReal (r ^ n) ≤ volume (ball (Ψ (y₀, 0)) r ∩ S) := by
-  refine ⟨volume (ball (0 : W) 1) * ENNReal.ofReal (C⁻¹ ^ n),
-    ENNReal.mul_pos (measure_ball_pos _ _ one_pos).ne' ?_, ?_⟩
-  · simpa using pow_pos (inv_pos.2 hC) n
-  filter_upwards [self_mem_nhdsWithin] with r (hr : 0 < r)
-  have hs : 0 < r / C := div_pos hr hC
-  have e : ENNReal.ofReal ((r / C) ^ finrank ℝ W) * ENNReal.ofReal (r / C) =
-      ENNReal.ofReal (C⁻¹ ^ n) * ENNReal.ofReal (r ^ n) := by
-    rw [← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by positivity), ← hW]
-    congr 1
-    rw [div_eq_inv_mul]
-    ring
-  calc volume (ball (0 : W) 1) * ENNReal.ofReal (C⁻¹ ^ n) * ENNReal.ofReal (r ^ n)
-      = volume (ball y₀ (r / C) ×ˢ I (r / C)) := by
-        rw [Measure.volume_eq_prod, Measure.prod_prod, Measure.addHaar_ball_of_pos _ _ hs,
-          hI _ hs, mul_comm (ENNReal.ofReal _), mul_assoc, mul_assoc, ← e]
-    _ = volume (Ψ '' (ball y₀ (r / C) ×ˢ I (r / C))) := by
-        rw [← hmp.map_eq, Ψ.measurableEmbedding.map_apply, Ψ.preimage_image]
-    _ ≤ _ := measure_mono (hsub r hr)
+theorem tendsto_inv_add_one_nhdsGT :
+    Tendsto (fun k : ℕ ↦ ((k : ℝ) + 1)⁻¹) atTop (𝓝[>] 0) := by
+  refine tendsto_nhdsWithin_iff.2 ⟨?_, Eventually.of_forall fun k ↦ mem_Ioi.2 (by positivity)⟩
+  simpa [one_div] using tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)
 
+/-- At a point where `u` has a limit in mean on `S`, and `S` has positive lower density, the
+one-sided trace is this limit. -/
+theorem SideLimit.sideTrace_eq {S : Set (E n)} {x a : E n}
+    (hf : ∀ᶠ r in 𝓝[>] 0, AEStronglyMeasurable u (volume.restrict (ball x r ∩ S)))
+    (ha : SideLimit u S x a)
+    (hS : ∃ c : ℝ≥0∞, 0 < c ∧ ∀ᶠ r in 𝓝[>] 0,
+      c * ENNReal.ofReal (r ^ n) ≤ volume (ball x r ∩ S)) :
+    sideTrace u S x = a :=
+  ((ha.tendsto_setAverage hf hS).comp tendsto_inv_add_one_nhdsGT).limUnder_eq
 
-/-- `u·ξ` is a.e. strongly measurable on `B_r(x₀) ∩ S` for small `r`, if `x₀ ∈ Ω`. -/
-theorem eventually_aestronglyMeasurable_inner (hΩ : IsOpen Ω) (hu : LocallyIntegrableOn u Ω)
-    {x₀ : E n} (hx₀ : x₀ ∈ Ω) (ξ : E n) (S : Set (E n)) :
-    ∀ᶠ r in 𝓝[>] 0,
-      AEStronglyMeasurable (fun x ↦ ⟪u x, ξ⟫) (volume.restrict (ball x₀ r ∩ S)) := by
-  obtain ⟨ε, hε, hεΩ⟩ := Metric.isOpen_iff.1 hΩ x₀ hx₀
-  filter_upwards [Ioo_mem_nhdsGT hε] with r hr
-  exact (hu.aestronglyMeasurable.mono_set
-    (inter_subset_left.trans ((ball_subset_ball hr.2.le).trans hεΩ))).inner
-    aestronglyMeasurable_const
+/-- The one-sided trace only depends on `u` near `x`. -/
+theorem sideTrace_congr {v : E n → E n} (hΩ : IsOpen Ω) (h : u =ᵐ[volume.restrict Ω] v)
+    (S : Set (E n)) {x : E n} (hx : x ∈ Ω) : sideTrace u S x = sideTrace v S x := by
+  obtain ⟨ε, hε, hεΩ⟩ := Metric.isOpen_iff.1 hΩ x hx
+  have hev : (fun k : ℕ ↦ ⨍ y in ball x ((k : ℝ) + 1)⁻¹ ∩ S, u y) =ᶠ[atTop]
+      fun k : ℕ ↦ ⨍ y in ball x ((k : ℝ) + 1)⁻¹ ∩ S, v y := by
+    filter_upwards [(tendsto_nhdsWithin_iff.1 tendsto_inv_add_one_nhdsGT).1
+      (Iio_mem_nhds hε)] with k hk
+    replace hk : ((k : ℝ) + 1)⁻¹ < ε := hk
+    have hsub : ball x ((k : ℝ) + 1)⁻¹ ∩ S ⊆ Ω :=
+      inter_subset_left.trans ((ball_subset_ball hk.le).trans hεΩ)
+    rw [setAverage_eq, setAverage_eq,
+      integral_congr_ae (ae_restrict_of_ae_restrict_of_subset hsub h)]
+  simp only [sideTrace, limUnder, Filter.map_congr hev]
 
-/-- **The statement on one box.** Up to a null set `N` of `y₀ ∈ B_δ(c)`, `u·ξ` has limits on both
-sides at `Ψ(y₀, 0)`, and, up to an `m`-null set `M`, `⟨σ ξ, ξ⟩ = 0` where these limits agree. -/
-theorem IsStrain.exists_null_box (h : IsStrain Ω u m σ) (hΩ : IsOpen Ω)
-    (hu : LocallyIntegrableOn u Ω) {ξ : E n} (hξ : ‖ξ‖ = 1) {e : E n} {g : E n → ℝ}
-    {Ψ : W × ℝ ≃ₜ E n} {C : ℝ} {K₀ : ℝ≥0} (hW : finrank ℝ W + 1 = n) (hC : 0 < C)
-    (hmp : MeasurePreserving Ψ volume volume) (hadd : ∀ y t s, Ψ (y, t) + s • ξ = Ψ (y, t + s))
-    (hsign : ∀ p, (0 < BV.graphHeight e g (Ψ p) ↔ 0 < p.2) ∧
-      (BV.graphHeight e g (Ψ p) < 0 ↔ p.2 < 0))
-    (hball : ∀ y₀ (r : ℝ), ball (Ψ (y₀, 0)) r ⊆ Ψ '' (ball y₀ (C * r) ×ˢ Ioo (-(C * r)) (C * r)))
-    (hball' : ∀ y₀ (r : ℝ), Ψ '' (ball y₀ r ×ˢ Ioo (-r) r) ⊆ ball (Ψ (y₀, 0)) (C * r))
-    (hlip : LipschitzWith K₀ Ψ.symm) {c : W} {δ : ℝ} (hδ : 0 < δ)
-    (hsub : Ψ '' (closedBall c δ ×ˢ Icc (-δ) δ) ⊆ Ω) :
-    ∃ (N : Set W) (M : Set (E n)), volume N = 0 ∧ m M = 0 ∧ ∀ y₀ ∈ ball c δ, y₀ ∉ N →
-      (∃ a b : ℝ, SideLimit (fun x ↦ ⟪u x, ξ⟫) {x | 0 < BV.graphHeight e g x} (Ψ (y₀, 0)) a ∧
-        SideLimit (fun x ↦ ⟪u x, ξ⟫) {x | BV.graphHeight e g x < 0} (Ψ (y₀, 0)) b) ∧
-      (Ψ (y₀, 0) ∉ M → ∀ a b : ℝ,
-        SideLimit (fun x ↦ ⟪u x, ξ⟫) {x | 0 < BV.graphHeight e g x} (Ψ (y₀, 0)) a →
-        SideLimit (fun x ↦ ⟪u x, ξ⟫) {x | BV.graphHeight e g x < 0} (Ψ (y₀, 0)) b → a = b →
-        quad (σ (Ψ (y₀, 0))) ξ = 0) := by
-  have hv := h.hasVertDeriv hΩ hu hξ hmp hadd hlip hδ hsub
-  obtain ⟨γp, hγp, h1p, h2p⟩ := hv.exists_trace
-  obtain ⟨γm, hγm, h1m, h2m⟩ := hv.exists_trace_neg
-  have hbp := ae_tendsto_box_of_trace isOpen_ball hδ hv.integrableOn hv.finite hγp h1p h2p
-  have hbm := ae_tendsto_box_neg_of_trace isOpen_ball hδ hv.integrableOn hv.finite hγm h1m h2m
-  have hj := hv.ae_eq_zero_of_trace_eq hγp hγm (h1p _ isOpen_ball subset_rfl)
-    (h1m _ isOpen_ball subset_rfl)
-  rw [Ψ.symm.measurableEmbedding.ae_map_iff] at hj
-  refine ⟨_ ∪ _, _ ∪ _, measure_union_null (ae_iff.1 hbp) (ae_iff.1 hbm),
-    measure_union_null (ae_iff.1 hj) (ae_iff.1 (h.ae_quadCut_eq ξ)), fun y₀ hy₀ hN ↦ ?_⟩
-  simp only [mem_union, mem_ofPred_eq, not_or, not_not] at hN
-  have hx₀ : Ψ (y₀, 0) ∈ Ω := hsub ⟨(y₀, 0), ⟨ball_subset_closedBall hy₀, by simp [hδ.le]⟩, rfl⟩
-  have hsp : ∀ r, 0 < r → ball (Ψ (y₀, 0)) r ∩ {x | 0 < BV.graphHeight e g x} ⊆
-      Ψ '' (ball y₀ (C * r) ×ˢ Ioo 0 (C * r)) := by
-    rintro r - x ⟨hx, hxS⟩
-    obtain ⟨p, hp, rfl⟩ := hball y₀ r hx
-    exact ⟨p, ⟨hp.1, (hsign p).1.1 hxS, hp.2.2⟩, rfl⟩
-  have hsm : ∀ r, 0 < r → ball (Ψ (y₀, 0)) r ∩ {x | BV.graphHeight e g x < 0} ⊆
-      Ψ '' (ball y₀ (C * r) ×ˢ Ioo (-(C * r)) 0) := by
-    rintro r - x ⟨hx, hxS⟩
-    obtain ⟨p, hp, rfl⟩ := hball y₀ r hx
-    exact ⟨p, ⟨hp.1, hp.2.1, (hsign p).2.1 hxS⟩, rfl⟩
-  have hsp' : ∀ r, 0 < r → Ψ '' (ball y₀ (r / C) ×ˢ Ioo 0 (r / C)) ⊆
-      ball (Ψ (y₀, 0)) r ∩ {x | 0 < BV.graphHeight e g x} := by
-    rintro r hr _ ⟨p, hp, rfl⟩
-    have := hball' y₀ (r / C) ⟨p, ⟨hp.1, by linarith [hp.2.1, div_pos hr hC], hp.2.2⟩, rfl⟩
-    rw [mul_div_cancel₀ _ hC.ne'] at this
-    exact ⟨this, (hsign p).1.2 hp.2.1⟩
-  have hsm' : ∀ r, 0 < r → Ψ '' (ball y₀ (r / C) ×ˢ Ioo (-(r / C)) 0) ⊆
-      ball (Ψ (y₀, 0)) r ∩ {x | BV.graphHeight e g x < 0} := by
-    rintro r hr _ ⟨p, hp, rfl⟩
-    have := hball' y₀ (r / C) ⟨p, ⟨hp.1, hp.2.1, by linarith [hp.2.2, div_pos hr hC]⟩, rfl⟩
-    rw [mul_div_cancel₀ _ hC.ne'] at this
-    exact ⟨this, (hsign p).2.2 hp.2.2⟩
-  have SLp : SideLimit (fun x ↦ ⟪u x, ξ⟫) {x | 0 < BV.graphHeight e g x} (Ψ (y₀, 0)) (γp y₀) :=
-    sideLimit_of_tendsto_box hmp hW hC (I := fun r ↦ Ioo 0 r) hsp (hN.1 hy₀)
-  have SLm : SideLimit (fun x ↦ ⟪u x, ξ⟫) {x | BV.graphHeight e g x < 0} (Ψ (y₀, 0)) (γm y₀) :=
-    sideLimit_of_tendsto_box hmp hW hC (I := fun r ↦ Ioo (-r) 0) hsm (hN.2 hy₀)
-  refine ⟨⟨_, _, SLp, SLm⟩, fun hM a b ha hb hab ↦ ?_⟩
-  have ea : a = γp y₀ := ha.unique (eventually_aestronglyMeasurable_inner hΩ hu hx₀ ξ _) SLp
-    (exists_lowerDensity_of_chart hmp hW hC (I := fun r ↦ Ioo 0 r) hsp' fun s hs ↦ by simp)
-  have eb : b = γm y₀ := hb.unique (eventually_aestronglyMeasurable_inner hΩ hu hx₀ ξ _) SLm
-    (exists_lowerDensity_of_chart hmp hW hC (I := fun r ↦ Ioo (-r) 0) hsm' fun s hs ↦ by simp)
-  simp only [mem_union, mem_ofPred_eq, not_or, not_not, Homeomorph.symm_apply_apply] at hM
-  rw [← hM.2]
-  exact hM.1 trivial hy₀ (ea ▸ eb ▸ hab)
+/-- The one-sided trace of a strongly measurable function on a measurable side is strongly
+measurable. -/
+theorem stronglyMeasurable_sideTrace (hu : StronglyMeasurable u) {S : Set (E n)}
+    (hS : MeasurableSet S) : StronglyMeasurable (sideTrace u S) := by
+  refine StronglyMeasurable.limUnder fun k ↦ ?_
+  set r : ℝ := ((k : ℝ) + 1)⁻¹
+  set s : Set (E n × E n) := {p | dist p.2 p.1 < r} ∩ Prod.snd ⁻¹' S
+  have hs : MeasurableSet s :=
+    (measurableSet_lt (continuous_snd.dist continuous_fst).measurable measurable_const).inter
+      (measurable_snd hS)
+  have hsec : ∀ x, Prod.mk x ⁻¹' s = ball x r ∩ S := fun x ↦ rfl
+  have h1 : Measurable fun x ↦ volume (ball x r ∩ S) := by
+    simpa only [hsec] using measurable_measure_prodMk_left hs
+  have h2 : StronglyMeasurable fun x ↦ ∫ y in ball x r ∩ S, u y := by
+    have : StronglyMeasurable (Function.uncurry fun x y ↦ s.indicator (fun p ↦ u p.2) (x, y)) :=
+      (hu.comp_measurable measurable_snd).indicator hs
+    convert this.integral_prod_right (ν := volume) using 2 with x
+    rw [← integral_indicator (measurableSet_ball.inter hS)]
+    rfl
+  simp_rw [setAverage_eq, measureReal_def]
+  exact ((h1.ennreal_toReal.inv).stronglyMeasurable).smul h2
 
+/-- On `Ω`, the one-sided trace of `u ∈ L¹_loc(Ω)` is a strongly measurable function. -/
+theorem exists_stronglyMeasurable_sideTrace (hΩ : IsOpen Ω)
+    (hu : AEStronglyMeasurable u (volume.restrict Ω)) {S : Set (E n)} (hS : MeasurableSet S) :
+    ∃ F : E n → E n, StronglyMeasurable F ∧ EqOn (sideTrace u S) F Ω :=
+  ⟨_, stronglyMeasurable_sideTrace hu.stronglyMeasurable_mk hS,
+    fun _ hx ↦ sideTrace_congr hΩ hu.ae_eq_mk S hx⟩
 
-/-- **One-sided limits of `u·ξ` on a Lipschitz graph, and `⟨σ ξ, ξ⟩ = 0` where they agree.** -/
-theorem IsStrain.sideLimit_inner (hn : 2 ≤ n) (hΩ : IsOpen Ω) (h : IsStrain Ω u m σ)
-    (hu : LocallyIntegrableOn u Ω) {e : E n} (he : ‖e‖ = 1) {g : E n → ℝ} {L : ℝ≥0}
-    (hg : LipschitzWith L g) {ξ : E n} (hξ : ‖ξ‖ = 1) (htr : BV.IsTransversal e L ξ) :
-    μH[(n : ℝ) - 1] {x₀ ∈ BV.lipGraph e g ∩ Ω | ¬ ∃ a b : ℝ,
-      SideLimit (fun x ↦ ⟪u x, ξ⟫) {x | 0 < BV.graphHeight e g x} x₀ a ∧
-      SideLimit (fun x ↦ ⟪u x, ξ⟫) {x | BV.graphHeight e g x < 0} x₀ b} = 0 ∧
-    ∀ᵐ x ∂m, x ∈ BV.lipGraph e g → x ∈ Ω → ∀ a b : ℝ,
-      SideLimit (fun x ↦ ⟪u x, ξ⟫) {x | 0 < BV.graphHeight e g x} x a →
-      SideLimit (fun x ↦ ⟪u x, ξ⟫) {x | BV.graphHeight e g x < 0} x b → a = b →
-      quad (σ x) ξ = 0 := by
+variable {m : Measure (E n)} {σ : E n → Mat n}
+
+/-- The two sides of a Lipschitz graph have positive lower density at every point of the graph. -/
+theorem exists_lowerDensity_side (hn : 1 ≤ n) {e : E n} (he : ‖e‖ = 1) {g : E n → ℝ} {L : ℝ≥0}
+    (hg : LipschitzWith L g) {x : E n} (hx : x ∈ BV.lipGraph e g) :
+    (∃ c : ℝ≥0∞, 0 < c ∧ ∀ᶠ r in 𝓝[>] 0,
+      c * ENNReal.ofReal (r ^ n) ≤ volume (ball x r ∩ {y | 0 < BV.graphHeight e g y})) ∧
+    (∃ c : ℝ≥0∞, 0 < c ∧ ∀ᶠ r in 𝓝[>] 0,
+      c * ENNReal.ofReal (r ^ n) ≤ volume (ball x r ∩ {y | BV.graphHeight e g y < 0})) := by
   let W := EuclideanSpace ℝ (Fin (n - 1))
   have hW : finrank ℝ W + 1 = n := by simp only [W, finrank_euclideanSpace_fin]; omega
-  obtain ⟨J, hJ⟩ := BV.exists_isometry_orthogonal (v := ξ) hξ (m := n - 1) (by simp; omega)
-  obtain ⟨Ψ, C, hC1, hmp, hadd, hsign, hball, hball', hlip0, -, hlips⟩ :=
-    BV.exists_graphChart he hg hξ htr J hJ (by rw [hW, finrank_euclideanSpace_fin])
+  obtain ⟨J, hJ⟩ := BV.exists_isometry_orthogonal (v := e) he (m := n - 1) (by simp; omega)
+  have htr : BV.IsTransversal e L e := by simp [BV.IsTransversal, BV.projOrth_self, he]
+  obtain ⟨Ψ, C, hC1, hmp, -, hsign, -, hball', -⟩ :=
+    BV.exists_graphChart he hg he htr J hJ (by rw [hW, finrank_euclideanSpace_fin])
   have hC : 0 < C := by linarith
-  have hloc : ∀ y : {y : W // Ψ (y, 0) ∈ Ω}, ∃ δ, 0 < δ ∧
-      Ψ '' (closedBall y.1 δ ×ˢ Icc (-δ) δ) ⊆ Ω := by
-    rintro ⟨y, hy⟩
-    obtain ⟨ε, hε, hεΩ⟩ := Metric.isOpen_iff.1 (hΩ.preimage Ψ.continuous) (y, 0) hy
-    refine ⟨ε / 2, half_pos hε, ?_⟩
-    rintro _ ⟨p, ⟨hp1, hp2⟩, rfl⟩
-    refine hεΩ ?_
-    rw [mem_ball, Prod.dist_eq, max_lt_iff, Real.dist_eq, sub_zero]
-    exact ⟨(mem_closedBall.1 hp1).trans_lt (half_lt_self hε),
-      (abs_le.2 hp2).trans_lt (half_lt_self hε)⟩
-  choose δ hδ hδΩ using hloc
-  obtain ⟨T, hTc, hTU⟩ :=
-    TopologicalSpace.isOpen_iUnion_countable (fun y ↦ ball y.1 (δ y)) fun _ ↦ isOpen_ball
-  choose N M hN hM hNM using fun y ↦
-    h.exists_null_box hΩ hu hξ hW hC hmp hadd hsign hball hball' hlips (hδ y) (hδΩ y)
-  have hcov : ∀ x ∈ BV.lipGraph e g ∩ Ω, ∃ i ∈ T, ∃ y₀ ∈ ball i.1 (δ i), Ψ (y₀, 0) = x := by
-    rintro x ⟨hxΓ, hxΩ⟩
-    set p := Ψ.symm x
-    have hx : Ψ p = x := Ψ.apply_symm_apply x
-    have hp2 : p.2 = 0 := by
-      have h0 : BV.graphHeight e g (Ψ p) = 0 := hx ▸ hxΓ
-      rcases lt_trichotomy p.2 0 with h' | h' | h'
-      · exact absurd ((hsign p).2.2 h') (by rw [h0]; exact lt_irrefl 0)
-      · exact h'
-      · exact absurd ((hsign p).1.2 h') (by rw [h0]; exact lt_irrefl 0)
-    have hpx : Ψ (p.1, 0) = x := by rw [← hp2, Prod.mk.eta, hx]
-    have : p.1 ∈ ⋃ i ∈ T, ball i.1 (δ i) := by
-      rw [hTU]
-      exact mem_iUnion.2 ⟨⟨p.1, hpx ▸ hxΩ⟩, mem_ball_self (hδ _)⟩
-    obtain ⟨i, hi, hpi⟩ := mem_iUnion₂.1 this
-    exact ⟨i, hi, p.1, hpi, hpx⟩
-  set Z := ⋃ i ∈ T, (fun y ↦ Ψ (y, 0)) '' N i
-  have hZ : μH[(n : ℝ) - 1] Z = 0 := by
-    refine (measure_biUnion_null_iff hTc).2 fun i _ ↦ ?_
-    have := BV.hausdorffMeasure_image_eq_zero_of_volume (m := n - 1) (by simp) hlip0 (hN i)
-    rwa [Nat.cast_sub (by omega), Nat.cast_one] at this
-  refine ⟨measure_mono_null ?_ hZ, ?_⟩
-  · rintro x ⟨hxΓΩ, hx⟩
-    obtain ⟨i, hi, y₀, hy₀, rfl⟩ := hcov x hxΓΩ
-    by_contra hz
-    exact hx (hNM i y₀ hy₀ fun hy ↦ hz (mem_biUnion hi ⟨y₀, hy, rfl⟩)).1
-  · have hmZ : m Z = 0 := by
-      rw [← strainMeasure_eq hΩ h]
-      exact InBDloc.strainMeasure_eq_zero_of_hausdorff hn hΩ ⟨hu, m, σ, h⟩ hZ
-    rw [ae_iff]
-    refine measure_mono_null (t := Z ∪ ⋃ i ∈ T, M i) ?_
-      (measure_union_null hmZ ((measure_biUnion_null_iff hTc).2 fun i _ ↦ hM i))
-    intro x hx
-    simp only [mem_ofPred_eq, not_forall] at hx
-    obtain ⟨hxΓ, hxΩ, a, b, ha, hb, hab, hq⟩ := hx
-    obtain ⟨i, hi, y₀, hy₀, rfl⟩ := hcov _ ⟨hxΓ, hxΩ⟩
-    by_cases hyN : y₀ ∈ N i
-    · exact Or.inl (mem_biUnion hi ⟨y₀, hyN, rfl⟩)
-    · by_cases hMi : Ψ (y₀, 0) ∈ M i
-      · exact Or.inr (mem_biUnion hi hMi)
-      · exact absurd ((hNM i y₀ hy₀ hyN).2 hMi a b ha hb hab) hq
+  set p := Ψ.symm x
+  have hx' : Ψ p = x := Ψ.apply_symm_apply x
+  have hp2 : p.2 = 0 := by
+    have h0 : BV.graphHeight e g (Ψ p) = 0 := hx' ▸ hx
+    rcases lt_trichotomy p.2 0 with h' | h' | h'
+    · exact absurd ((hsign p).2.2 h') (by rw [h0]; exact lt_irrefl 0)
+    · exact h'
+    · exact absurd ((hsign p).1.2 h') (by rw [h0]; exact lt_irrefl 0)
+  have hpx : Ψ (p.1, 0) = x := by rw [← hp2, Prod.mk.eta, hx']
+  rw [← hpx]
+  constructor
+  · refine exists_lowerDensity_of_chart hmp hW hC (I := fun r ↦ Ioo 0 r) ?_ fun s hs ↦ by simp
+    rintro r hr _ ⟨q, hq, rfl⟩
+    have := hball' p.1 (r / C) ⟨q, ⟨hq.1, by linarith [hq.2.1, div_pos hr hC], hq.2.2⟩, rfl⟩
+    rw [mul_div_cancel₀ _ hC.ne'] at this
+    exact ⟨this, (hsign q).1.2 hq.2.1⟩
+  · refine exists_lowerDensity_of_chart hmp hW hC (I := fun r ↦ Ioo (-r) 0) ?_ fun s hs ↦ by simp
+    rintro r hr _ ⟨q, hq, rfl⟩
+    have := hball' p.1 (r / C) ⟨q, ⟨hq.1, hq.2.1, by linarith [hq.2.2, div_pos hr hC]⟩, rfl⟩
+    rw [mul_div_cancel₀ _ hC.ne'] at this
+    exact ⟨this, (hsign q).2.2 hq.2.2⟩
+
+/-- **Traces on a Lipschitz graph**: at `ℋ^{n-1}`-a.e. `x ∈ Γ ∩ Ω`, `u` has the limits
+`γ^± = sideTrace u U^±` on the two sides of `Γ`, and on the half balls with normals `±ν_Γ(x)`. -/
+theorem IsStrain.ae_sideLimit_sideTrace (hn : 2 ≤ n) (hΩ : IsOpen Ω) (h : IsStrain Ω u m σ)
+    (hu : LocallyIntegrableOn u Ω) {e : E n} (he : ‖e‖ = 1) {g : E n → ℝ} {L : ℝ≥0}
+    (hg : LipschitzWith L g) :
+    ∀ᵐ x ∂μH[(n : ℝ) - 1], x ∈ BV.lipGraph e g → x ∈ Ω →
+      SideLimit u {y | 0 < BV.graphHeight e g y} x
+        (sideTrace u {y | 0 < BV.graphHeight e g y} x) ∧
+      SideLimit u {y | BV.graphHeight e g y < 0} x
+        (sideTrace u {y | BV.graphHeight e g y < 0} x) ∧
+      MeanLimit u (halfBall x (BV.graphNormal e g x))
+        (sideTrace u {y | 0 < BV.graphHeight e g y} x) ∧
+      MeanLimit u (halfBall x (-BV.graphNormal e g x))
+        (sideTrace u {y | BV.graphHeight e g y < 0} x) := by
+  set Γ := BV.lipGraph e g
+  set Sp : Set (E n) := {x | 0 < BV.graphHeight e g x}
+  set Sm : Set (E n) := {x | BV.graphHeight e g x < 0}
+  obtain ⟨D, hDc, hD, ⟨b, hbli, hbD⟩, -⟩ := exists_transversal_directions (n := n) he L
+  have hdir := fun ξ (hξ : ξ ∈ D) ↦ h.sideLimit_inner hn hΩ hu he hg (hD ξ hξ).1 (hD ξ hξ).2
+  set N₀ := ⋃ ξ ∈ D, {x₀ ∈ Γ ∩ Ω | ¬ ∃ a b : ℝ,
+      SideLimit (fun x ↦ ⟪u x, ξ⟫) Sp x₀ a ∧ SideLimit (fun x ↦ ⟪u x, ξ⟫) Sm x₀ b}
+  have hN₀ : μH[(n : ℝ) - 1] N₀ = 0 := (measure_biUnion_null_iff hDc).2 fun ξ hξ ↦ (hdir ξ hξ).1
+  set N₁ := {x ∈ Γ | ¬ DifferentiableAt ℝ (BV.graphHeight e g) x}
+  have hN₁ : μH[(n : ℝ) - 1] N₁ = 0 := by
+    have := BV.hausdorffMeasure_lipGraph_not_differentiableAt (m := n - 1)
+      (by rw [finrank_euclideanSpace_fin]; omega) he hg
+    rwa [Nat.cast_sub (by omega : 1 ≤ n), Nat.cast_one] at this
+  have hnullΓ : volume (Sp ∪ Sm)ᶜ = 0 := by
+    refine measure_mono_null (fun x hx ↦ ?_) (volume_lipGraph (by omega) he hg)
+    simp only [Sp, Sm, compl_union, mem_inter_iff, mem_compl_iff, mem_ofPred_eq, not_lt] at hx
+    exact le_antisymm hx.1 hx.2
+  rw [ae_iff]
+  refine measure_mono_null (fun x hx ↦ ?_) (measure_union_null hN₀ hN₁)
+  simp only [mem_ofPred_eq, not_imp] at hx
+  obtain ⟨hxΓ, hxΩ, hP⟩ := hx
+  by_contra hx
+  simp only [mem_union, not_or] at hx
+  obtain ⟨hx0, hx1⟩ := hx
+  have hsc : ∀ ξ ∈ D, ∃ a b : ℝ,
+      SideLimit (fun x ↦ ⟪u x, ξ⟫) Sp x a ∧ SideLimit (fun x ↦ ⟪u x, ξ⟫) Sm x b := by
+    intro ξ hξ
+    by_contra hc
+    exact hx0 (mem_biUnion hξ ⟨⟨hxΓ, hxΩ⟩, hc⟩)
+  choose! ap bm hap hbm using hsc
+  have hmeas : ∀ S : Set (E n), ∀ᶠ r in 𝓝[>] 0,
+      AEStronglyMeasurable u (volume.restrict (ball x r ∩ S)) := fun S ↦ by
+    obtain ⟨δ, hδ, hball⟩ := Metric.isOpen_iff.1 hΩ x hxΩ
+    filter_upwards [Ioo_mem_nhdsGT hδ] with r hr
+    exact hu.aestronglyMeasurable.mono_measure (Measure.restrict_mono
+      (inter_subset_left.trans ((ball_subset_ball hr.2.le).trans hball)) le_rfl)
+  obtain ⟨ap', ha⟩ :=
+    exists_sideLimit_of_linearIndependent (hmeas Sp) hbli fun i ↦ hap (b i) (hbD i)
+  obtain ⟨bm', hb⟩ :=
+    exists_sideLimit_of_linearIndependent (hmeas Sm) hbli fun i ↦ hbm (b i) (hbD i)
+  have hd : DifferentiableAt ℝ (BV.graphHeight e g) x := by
+    by_contra hd
+    exact hx1 ⟨hxΓ, hd⟩
+  obtain ⟨hlp, hlm⟩ := exists_lowerDensity_side (by omega) he hg hxΓ
+  have ha' : SideLimit u Sp x (sideTrace u Sp x) := by rwa [ha.sideTrace_eq (hmeas Sp) hlp]
+  have hb' : SideLimit u Sm x (sideTrace u Sm x) := by rwa [hb.sideTrace_eq (hmeas Sm) hlm]
+  have hmean := SideLimit.meanLimit_halfBall (BV.norm_graphNormal he hd) hnullΓ
+    (BV.flat_graphNormal he hd hxΓ) ha' hb'
+  exact hP ⟨ha', hb', hmean.1, hmean.2⟩
+
+/-- **Traces on a Lipschitz graph** for `u ∈ BD_loc(Ω)`. -/
+theorem InBDloc.ae_sideLimit_sideTrace (hn : 2 ≤ n) (hΩ : IsOpen Ω) (hu : InBDloc Ω u)
+    {e : E n} (he : ‖e‖ = 1) {g : E n → ℝ} {L : ℝ≥0} (hg : LipschitzWith L g) :
+    ∀ᵐ x ∂μH[(n : ℝ) - 1], x ∈ BV.lipGraph e g → x ∈ Ω →
+      SideLimit u {y | 0 < BV.graphHeight e g y} x
+        (sideTrace u {y | 0 < BV.graphHeight e g y} x) ∧
+      SideLimit u {y | BV.graphHeight e g y < 0} x
+        (sideTrace u {y | BV.graphHeight e g y < 0} x) ∧
+      MeanLimit u (halfBall x (BV.graphNormal e g x))
+        (sideTrace u {y | 0 < BV.graphHeight e g y} x) ∧
+      MeanLimit u (halfBall x (-BV.graphNormal e g x))
+        (sideTrace u {y | BV.graphHeight e g y < 0} x) := by
+  obtain ⟨hl, m, σ, h⟩ := hu
+  exact h.ae_sideLimit_sideTrace hn hΩ hl he hg
 
 end BD

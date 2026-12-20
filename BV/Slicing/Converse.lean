@@ -13,7 +13,8 @@ A function `f ∈ L¹(Ω)` is in `BV(Ω)` if for the directions `v` of a basis o
 
 ## Main declarations
 
-* `integral_mul_lineDeriv_le_of_slices`: `∫ f ∂_v ψ ≤ ∫ V(f^y, Ω^y) dy` if `|ψ| ≤ 1`.
+* `integral_mul_lineDeriv_le_of_slices`: `∫ f ∂_v ψ ≤ ∫ V(f^y, Ω^y) dy` if `|ψ| ≤ 1`;
+  `abs_integral_mul_lineDeriv_le_of_slices`: `|∫ f ∂_v ψ| ≤ r ∫ V(f^y, Ω^y) dy` if `|ψ| ≤ r`.
 * `memBV_of_lineDeriv_bound`: `f ∈ BV(Ω)` if the derivatives in the directions of a basis are
   measures.
 * `memBV_of_slices`.
@@ -105,6 +106,48 @@ theorem integral_mul_lineDeriv_le_of_slices
         beta_reduce
         rw [divCLM_real, ← lineDeriv_real, TestFunction.lineDeriv_slice]
         rfl
+
+theorem lineDeriv_const_mul (c : ℝ) (g : E → ℝ) (x v : E) :
+    lineDeriv ℝ (fun x ↦ c * g x) x v = c * lineDeriv ℝ g x v := by
+  simp only [lineDeriv]
+  exact deriv_const_mul_field _
+
+/-- `|∫ f ∂_v ψ| ≤ r ∫ V(f^y, Ω^y) dy` for test functions with `|ψ| ≤ r`. -/
+theorem abs_integral_mul_lineDeriv_le_of_slices
+    (hΦ : MeasurePreserving Φ (volume : Measure (W × ℝ)) volume) {f : E → ℝ}
+    (hf : IntegrableOn f Ω) (hV : ∫⁻ y : W, variation (sliceOpens Φ Ω y) (slice Φ f y) < ∞)
+    (ψ : 𝓓(Ω, ℝ)) {r : ℝ} (hψ : ∀ x, |ψ x| ≤ r) :
+    |∫ x, f x * lineDeriv ℝ ψ x (sliceDir Φ)| ≤
+      r * (∫⁻ y : W, variation (sliceOpens Φ Ω y) (slice Φ f y)).toReal := by
+  set V := (∫⁻ y : W, variation (sliceOpens Φ Ω y) (slice Φ f y)).toReal
+  set I := ∫ x, f x * lineDeriv ℝ ψ x (sliceDir Φ)
+  have key : ∀ c : ℝ, (∀ x, |c * ψ x| ≤ 1) → c * I ≤ V := fun c hc ↦ by
+    have h := integral_mul_lineDeriv_le_of_slices hΦ hf (c • ψ) hc
+    have e : ∫ x, f x * lineDeriv ℝ (c • ψ : 𝓓(Ω, ℝ)) x (sliceDir Φ) = c * I := by
+      rw [← integral_const_mul]
+      refine integral_congr_ae (ae_of_all _ fun x ↦ ?_)
+      change f x * lineDeriv ℝ (fun x ↦ c * ψ x) x (sliceDir Φ) = _
+      rw [lineDeriv_const_mul]; ring
+    rw [e] at h
+    exact (ENNReal.ofReal_le_iff_le_toReal hV.ne).1 h
+  have hr : 0 ≤ r := (abs_nonneg _).trans (hψ 0)
+  rcases hr.eq_or_lt with h0 | hpos
+  · have hz : (⇑ψ : E → ℝ) = fun _ ↦ 0 := funext fun x ↦ abs_nonpos_iff.1 (h0 ▸ hψ x)
+    have : I = 0 := by
+      simp only [I, hz, lineDeriv, deriv_const', mul_zero, integral_zero]
+    rw [this, abs_zero, ← h0, zero_mul]
+  · have hb : ∀ c : ℝ, |c| = r⁻¹ → ∀ x, |c * ψ x| ≤ 1 := fun c hc x ↦ by
+      rw [abs_mul, hc]
+      exact (inv_mul_le_one₀ hpos).2 (hψ x)
+    have h1 := key r⁻¹ (hb _ (abs_of_pos (inv_pos.2 hpos)))
+    have h2 := key (-r⁻¹) (hb _ (by rw [abs_neg, abs_of_pos (inv_pos.2 hpos)]))
+    rw [abs_le]
+    constructor
+    · have := mul_le_mul_of_nonneg_left h2 hpos.le
+      rw [← mul_assoc, mul_neg, mul_inv_cancel₀ hpos.ne'] at this
+      linarith
+    · have := mul_le_mul_of_nonneg_left h1 hpos.le
+      rwa [← mul_assoc, mul_inv_cancel₀ hpos.ne', one_mul] at this
 
 /-- **Characterization of `BV` by slices**: `f ∈ L¹(Ω)` is in `BV(Ω)` if for each vector of a basis
 `∫ V(f^y, Ω^y) dy < ∞`. The converse is `MemBV.lintegral_variation_slice`. -/

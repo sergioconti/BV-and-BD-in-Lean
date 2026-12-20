@@ -23,6 +23,11 @@ import BD.Defs
   points without limit in mean.
 * `approxDiscSetMeas_subset_discontinuitySet`: a point without approximate limit (in measure) has
   no limit in mean.
+* `InBDloc.jumpSetL1_subset`, `InBDloc.approxDiscSetMeas_subset_discontinuitySet`: the same for
+  `u ∈ BD_loc(Ω)`, which need not be measurable outside `Ω`.
+* `exists_countable_balls`: an open set is a countable union of balls with closures inside.
+* `volume_halfBall_neg`, `two_mul_volume_halfBall`: each half ball has half the volume of the ball.
+* `InBDloc.exists_laverage_of_notMem`: Lebesgue values outside `D(u)`.
 -/
 
 open MeasureTheory Metric Set Filter Topology
@@ -442,5 +447,180 @@ theorem approxDiscSetMeas_subset_discontinuitySet (hu : AEStronglyMeasurable u) 
   refine ⟨hx, pos_iff_ne_zero.mpr fun h0 => hno ?_⟩
   obtain ⟨a, ha⟩ := (meanOsc_eq_zero_iff hu x).mp h0
   exact ⟨a, (meanLimit_ball_of_tendsto ha).approxLimit hu⟩
+
+/-! ## Localization: `BD_loc` and sets defined by limits -/
+
+/-- An open set is a countable union of balls whose closures it contains. -/
+theorem exists_countable_balls (hΩ : IsOpen Ω) :
+    ∃ (t : Set (E n)) (r : E n → ℝ), t.Countable ∧ (∀ x ∈ t, 0 < r x ∧ closedBall x (r x) ⊆ Ω) ∧
+      Ω ⊆ ⋃ x ∈ t, ball x (r x) := by
+  have h : ∀ x, ∃ r : ℝ, x ∈ Ω → 0 < r ∧ closedBall x r ⊆ Ω := fun x => by
+    by_cases hx : x ∈ Ω
+    · obtain ⟨r, hr, h⟩ := nhds_basis_closedBall.mem_iff.mp (hΩ.mem_nhds hx)
+      exact ⟨r, fun _ => ⟨hr, h⟩⟩
+    · exact ⟨0, fun h => absurd h hx⟩
+  choose r hr using h
+  obtain ⟨t, ht, htc, hc⟩ := TopologicalSpace.countable_cover_nhdsWithin
+    (f := fun x => ball x (r x)) (s := Ω)
+    fun x hx => mem_nhdsWithin_of_mem_nhds (ball_mem_nhds x (hr x hx).1)
+  exact ⟨t, r, htc, fun x hx => hr x (ht hx), hc⟩
+
+theorem eventually_ball_subset (hΩ : IsOpen Ω) {x : E n} (hx : x ∈ Ω) :
+    ∀ᶠ r : ℝ in 𝓝[>] 0, ball x r ⊆ Ω := by
+  obtain ⟨R, hR, hsub⟩ := Metric.isOpen_iff.mp hΩ x hx
+  filter_upwards [Ioo_mem_nhdsGT hR] with r hr
+  exact (ball_subset_ball hr.2.le).trans hsub
+
+theorem measurableSet_halfBall (x ν : E n) (r : ℝ) : MeasurableSet (halfBall x ν r) := by
+  have e : halfBall x ν r = ball x r ∩ {y | 0 < ⟪y - x, ν⟫} := rfl
+  rw [e]
+  exact measurableSet_ball.inter (measurableSet_lt measurable_const (by fun_prop))
+
+/-- The reflection `y ↦ 2x - y` preserves Lebesgue measure. -/
+theorem volume_preimage_reflect (x : E n) (S : Set (E n)) :
+    volume ((fun y ↦ x + x - y) ⁻¹' S) = volume S := by
+  have e : (fun y : E n ↦ x + x - y) ⁻¹' S =
+      (fun y : E n ↦ (-1 : ℝ) • y) ⁻¹' ((fun y : E n ↦ (x + x) + y) ⁻¹' S) := by
+    ext y; simp [sub_eq_add_neg]
+  rw [e, Measure.addHaar_preimage_smul volume (by norm_num : (-1 : ℝ) ≠ 0), measure_preimage_add]
+  simp
+
+theorem reflect_preimage_halfBall (x ν : E n) (r : ℝ) :
+    (fun y ↦ x + x - y) ⁻¹' halfBall x ν r = halfBall x (-ν) r := by
+  ext y
+  simp only [halfBall, mem_preimage, mem_ofPred_eq, mem_ball, dist_eq_norm, inner_neg_right]
+  rw [show x + x - y - x = -(y - x) by abel, norm_neg, inner_neg_left, neg_pos]
+
+/-- The two half balls have the same volume. -/
+theorem volume_halfBall_neg (x ν : E n) (r : ℝ) :
+    volume (halfBall x (-ν) r) = volume (halfBall x ν r) := by
+  rw [← reflect_preimage_halfBall, volume_preimage_reflect]
+
+/-- The two half balls fill the ball up to the null hyperplane `{⟨y - x, ν⟩ = 0}`. -/
+theorem volume_halfBall_add_neg (x : E n) {ν : E n} (hν : ν ≠ 0) (r : ℝ) :
+    volume (halfBall x ν r) + volume (halfBall x (-ν) r) = volume (ball x r) := by
+  set P : Set (E n) := {y | ⟪y - x, ν⟫ = 0} with hP
+  have hP0 : volume P = 0 := by
+    let A : AffineSubspace ℝ (E n) := AffineSubspace.mk' x (LinearMap.ker (innerₛₗ ℝ ν))
+    have hA : (A : Set (E n)) = P := by
+      ext y
+      simp only [A, SetLike.mem_coe, AffineSubspace.mem_mk', LinearMap.mem_ker, hP,
+        mem_ofPred_eq, real_inner_comm ν, vsub_eq_sub]
+      exact Iff.rfl
+    have hne : A ≠ ⊤ := by
+      intro h
+      have : x + ν ∈ A := h ▸ AffineSubspace.mem_top ℝ (E n) _
+      rw [← SetLike.mem_coe, hA] at this
+      have h2 : ⟪ν, ν⟫ = 0 := by simpa [hP] using this
+      exact hν (inner_self_eq_zero.mp h2)
+    rw [← hA]
+    exact Measure.addHaar_affineSubspace volume A hne
+  have hdisj : Disjoint (halfBall x ν r) (halfBall x (-ν) r) := by
+    rw [Set.disjoint_left]
+    rintro y ⟨-, h1⟩ ⟨-, h2⟩
+    rw [inner_neg_right] at h2
+    linarith
+  have hcov : ball x r ⊆ halfBall x ν r ∪ halfBall x (-ν) r ∪ P := by
+    intro y hy
+    rcases lt_trichotomy ⟪y - x, ν⟫ 0 with h | h | h
+    · exact Or.inl (Or.inr ⟨hy, by rw [inner_neg_right]; linarith⟩)
+    · exact Or.inr h
+    · exact Or.inl (Or.inl ⟨hy, h⟩)
+  refine le_antisymm ?_ ?_
+  · rw [← measure_union hdisj (measurableSet_halfBall x (-ν) r)]
+    exact measure_mono (union_subset (fun y hy ↦ hy.1) fun y hy ↦ hy.1)
+  · calc volume (ball x r) ≤ volume (halfBall x ν r ∪ halfBall x (-ν) r ∪ P) :=
+          measure_mono hcov
+      _ ≤ volume (halfBall x ν r ∪ halfBall x (-ν) r) + volume P := measure_union_le _ _
+      _ = _ := by rw [hP0, add_zero, measure_union hdisj (measurableSet_halfBall x (-ν) r)]
+
+/-- **Each half ball has half the volume of the ball.** -/
+theorem two_mul_volume_halfBall (x : E n) {ν : E n} (hν : ν ≠ 0) (r : ℝ) :
+    2 * volume (halfBall x ν r) = volume (ball x r) := by
+  rw [← volume_halfBall_add_neg x hν r, volume_halfBall_neg, two_mul]
+
+/-- `u` may be changed outside `Ω`, where it need not be measurable. -/
+theorem InBDloc.aestronglyMeasurable_indicator (hΩ : IsOpen Ω) (hu : InBDloc Ω u) :
+    AEStronglyMeasurable (Ω.indicator u) :=
+  (aestronglyMeasurable_indicator_iff hΩ.measurableSet).mpr hu.1.aestronglyMeasurable
+
+/-- Limits in `L¹` are limits in measure, for `u ∈ BD_loc(Ω)` and sets contained in `Ω`. -/
+theorem InBDloc.approxLimit (hΩ : IsOpen Ω) (hu : InBDloc Ω u) {A : ℝ → Set (E n)} {a : E n}
+    (hAm : ∀ r, MeasurableSet (A r)) (hA : ∀ᶠ r : ℝ in 𝓝[>] 0, A r ⊆ Ω) (h : MeanLimit u A a) :
+    ApproxLimit u A a := by
+  have h1 : MeanLimit (Ω.indicator u) A a := by
+    refine Tendsto.congr' ?_ h
+    filter_upwards [hA] with r hr
+    congr 1
+    exact setLIntegral_congr_fun (hAm r) fun y hy => by simp only [indicator_of_mem (hr hy)]
+  intro ε hε
+  refine Tendsto.congr' ?_ (h1.approxLimit (hu.aestronglyMeasurable_indicator hΩ) ε hε)
+  filter_upwards [hA] with r hr
+  congr 2
+  ext y
+  refine and_congr_right fun hy => ?_
+  rw [indicator_of_mem (hr hy)]
+
+/-- `jumpSetL1_subset` for `u ∈ BD_loc(Ω)`, which need not be measurable outside `Ω`. -/
+theorem InBDloc.jumpSetL1_subset (hΩ : IsOpen Ω) (hu : InBDloc Ω u) :
+    jumpSetL1 Ω u ⊆ jumpSetMeas Ω u := by
+  rintro x ⟨hx, ν, a, b, hν, hab, ha, hb⟩
+  have hs : ∀ ν, ∀ᶠ r : ℝ in 𝓝[>] 0, halfBall x ν r ⊆ Ω := fun ν =>
+    (eventually_ball_subset hΩ hx).mono fun r hr y hy => hr hy.1
+  exact ⟨hx, ν, a, b, hν, hab, hu.approxLimit hΩ (measurableSet_halfBall x ν) (hs ν) ha,
+    hu.approxLimit hΩ (measurableSet_halfBall x (-ν)) (hs (-ν)) hb⟩
+
+/-- The mean oscillation at `x ∈ Ω` only sees `u` on `Ω`. -/
+theorem meanOsc_indicator (hΩ : IsOpen Ω) {x : E n} (hx : x ∈ Ω) :
+    meanOsc (Ω.indicator u) x = meanOsc u x := by
+  unfold meanOsc
+  refine iInf_congr fun a => limsup_congr ?_
+  filter_upwards [eventually_ball_subset hΩ hx] with r hr
+  rw [setLAverage_eq, setLAverage_eq]
+  congr 1
+  exact setLIntegral_congr_fun measurableSet_ball fun y hy => by
+    simp only [indicator_of_mem (hr hy)]
+
+/-- **Lebesgue values outside `D(u)`**, for `u ∈ BD_loc(Ω)`: if `x ∈ Ω ∖ D(u)`, then
+`⨍_{B_r(x)} |u - a| → 0` for some `a`. -/
+theorem InBDloc.exists_laverage_of_notMem (hΩ : IsOpen Ω) (hu : InBDloc Ω u) {x : E n}
+    (hx : x ∈ Ω) (hd : x ∉ discontinuitySet Ω u) :
+    ∃ a, Tendsto (fun r : ℝ => ⨍⁻ y in ball x r, ‖u y - a‖ₑ) (𝓝[>] 0) (𝓝 0) := by
+  have h0 : meanOsc u x = 0 := by
+    by_contra h
+    exact hd ⟨hx, pos_iff_ne_zero.mpr h⟩
+  rw [← meanOsc_indicator hΩ hx, meanOsc_eq_zero_iff (hu.aestronglyMeasurable_indicator hΩ)] at h0
+  obtain ⟨a, ha⟩ := h0
+  refine ⟨a, Tendsto.congr' ?_ ha⟩
+  filter_upwards [eventually_ball_subset hΩ hx] with r hr
+  rw [setLAverage_eq, setLAverage_eq]
+  congr 1
+  exact setLIntegral_congr_fun measurableSet_ball fun y hy => by
+    simp only [indicator_of_mem (hr hy)]
+
+/-- `approxDiscSetMeas_subset_discontinuitySet` for `u ∈ BD_loc(Ω)`: `S_u ⊆ D(u)`. -/
+theorem InBDloc.approxDiscSetMeas_subset_discontinuitySet (hn : 1 ≤ n) (hΩ : IsOpen Ω)
+    (hu : InBDloc Ω u) : approxDiscSetMeas Ω u ⊆ discontinuitySet Ω u := by
+  have : Nonempty (Fin n) := ⟨⟨0, by omega⟩⟩
+  rintro x ⟨hx, hlim⟩
+  refine ⟨hx, pos_iff_ne_zero.mpr fun h0 => hlim ?_⟩
+  rw [← meanOsc_indicator hΩ hx, meanOsc_eq_zero_iff (hu.aestronglyMeasurable_indicator hΩ)] at h0
+  obtain ⟨a, ha⟩ := h0
+  refine ⟨a, hu.approxLimit hΩ (fun r => measurableSet_ball) (eventually_ball_subset hΩ hx) ?_⟩
+  have vt : volume (ball (0 : E n) 1) ≠ ⊤ := measure_ball_lt_top.ne
+  have h1 := ENNReal.Tendsto.const_mul (a := volume (ball (0 : E n) 1)) ha (Or.inr vt)
+  rw [mul_zero] at h1
+  refine Tendsto.congr' ?_ h1
+  filter_upwards [eventually_ball_subset hΩ hx, self_mem_nhdsWithin] with r hr hr0
+  have hr0 : 0 < r := hr0
+  have v0 : volume (ball (0 : E n) 1) ≠ 0 := (measure_ball_pos volume _ one_pos).ne'
+  have hp : ENNReal.ofReal (r ^ n) ≠ 0 := by
+    simpa only [ne_eq, ENNReal.ofReal_eq_zero, not_le] using pow_pos hr0 n
+  rw [setLAverage_eq, Measure.addHaar_ball_of_pos volume x hr0, finrank_euclideanSpace_fin,
+    setLIntegral_congr_fun (g := fun y => ‖u y - a‖ₑ) measurableSet_ball fun y hy => by
+      simp only [indicator_of_mem (hr hy)],
+    ENNReal.div_eq_inv_mul, ENNReal.mul_inv (Or.inl hp) (Or.inl ENNReal.ofReal_ne_top),
+    ENNReal.div_eq_inv_mul, mul_comm (ENNReal.ofReal (r ^ n))⁻¹, ← mul_assoc, ← mul_assoc,
+    ENNReal.mul_inv_cancel v0 vt, one_mul]
 
 end BD

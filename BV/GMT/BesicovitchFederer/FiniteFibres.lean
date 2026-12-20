@@ -19,6 +19,7 @@ for `ℋ^m`-a.e. `y` the fibre `A ∩ f⁻¹{y}` is finite (Mattila, Lemma 18.4)
 * `exists_measurable_encard_fibre_le`: Eilenberg's inequality, as an upper integral.
 * `hausdorffMeasure_projOrth_infinite_fibre`: the points of `A` on infinite fibres project to a
   `ℋ^m`-null set.
+* `ae_finite_slice`: for a.e. `y ∈ ℝ^m` the slice `{t | J y + t v ∈ A}` is finite.
 -/
 
 open MeasureTheory Set Metric Module Filter Topology
@@ -208,5 +209,45 @@ theorem hausdorffMeasure_projOrth_infinite_fibre {m : ℕ} (hm : m + 1 = finrank
   have := hle (projOrth v a)
   rw [ha.encard_eq, ENat.toENNReal_top, top_le_iff] at this
   simp [this]
+
+/-- **Finite slices**: if `ℋ^m(A) < ∞`, `v` is a unit vector and `J` is an isometry of `ℝ^m` into
+`v^⊥`, then for a.e. `y ∈ ℝ^m` the slice `{t | J y + t v ∈ A}` is finite. -/
+theorem ae_finite_slice {m : ℕ} (hm : m + 1 = finrank ℝ E) {v : E} (hv : ‖v‖ = 1)
+    (J : EuclideanSpace ℝ (Fin m) →ₗᵢ[ℝ] E) (hJ : ∀ y, ⟪J y, v⟫ = 0) {A : Set E}
+    (hA : μH[(m : ℝ)] A ≠ ⊤) :
+    ∀ᵐ y : EuclideanSpace ℝ (Fin m), {t : ℝ | J y + t • v ∈ A}.Finite := by
+  have hv0 : v ≠ 0 := fun h ↦ by simp [h] at hv
+  set Z := projOrth v '' {a ∈ A | (A ∩ projOrth v ⁻¹' {projOrth v a}).Infinite}
+  have hZ : μH[(m : ℝ)] Z = 0 := hausdorffMeasure_projOrth_infinite_fibre hm hv0 hA
+  have hproj : ∀ (y : EuclideanSpace ℝ (Fin m)) (t : ℝ), projOrth v (J y + t • v) = J y :=
+    fun y t ↦ by
+      rw [projOrth_apply, inner_add_right, real_inner_comm, hJ, inner_smul_right,
+        real_inner_self_eq_norm_sq, hv]
+      simp
+  have hsub : {y | ¬ {t : ℝ | J y + t • v ∈ A}.Finite} ⊆ J ⁻¹' Z := by
+    intro y hy
+    obtain ⟨t₀, ht₀⟩ := Set.Infinite.nonempty hy
+    refine ⟨J y + t₀ • v, ⟨ht₀, ?_⟩, hproj y t₀⟩
+    rw [hproj]
+    have hinj : Function.Injective fun t : ℝ ↦ J y + t • v := fun s t h ↦
+      smul_left_injective ℝ hv0 (add_left_cancel h)
+    refine (Set.Infinite.image hinj.injOn hy).mono ?_
+    rintro _ ⟨t, ht, rfl⟩
+    exact ⟨ht, hproj y t⟩
+  have hJZ : μH[(m : ℝ)] (J ⁻¹' Z) = 0 := by
+    rw [← J.isometry.hausdorffMeasure_image (Or.inl (Nat.cast_nonneg m))]
+    exact measure_mono_null (image_preimage_subset _ _) hZ
+  have hvol : volume (J ⁻¹' Z) = 0 := by
+    have h := hausdorffMeasure_apply_eq (volume : Measure (EuclideanSpace ℝ (Fin m))) (J ⁻¹' Z)
+    rw [finrank_euclideanSpace_fin, hJZ] at h
+    have h0 : volume (ball (0 : EuclideanSpace ℝ (Fin m)) 1) ≠ ⊤ := measure_ball_lt_top.ne
+    rcases mul_eq_zero.1 h.symm with h1 | h1
+    · exfalso
+      rcases mul_eq_zero.1 h1 with h2 | h2
+      · exact absurd h2 (pow_ne_zero _ (by norm_num))
+      · exact absurd h2 (ENNReal.inv_ne_zero.2 h0)
+    · exact h1
+  exact measure_eq_zero_iff_ae_notMem.1 (measure_mono_null hsub hvol) |>.mono fun y hy ↦
+    not_not.1 hy
 
 end BV

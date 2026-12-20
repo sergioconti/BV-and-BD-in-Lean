@@ -9,16 +9,16 @@ import BV.Space.CompactnessBV
 /-!
 # The variation of the slices is controlled by `|D_v f|`
 
-For `f ∈ BV(Ω)` the mollifications satisfy `∂_v (ρ ⋆ f) = ρ ⋆ D_v f`, so that
-`∫ |∂_v (ρ ⋆ f)| ≤ |D_v f|(Ω)` on compact subsets. By Fubini, lower semicontinuity on the line and
-Fatou's lemma, `∫ V(f^y, Ω^y) dy ≤ |D_v f|(Ω)`; in order to avoid measurability problems this is
-stated with a measurable majorant of `y ↦ V(f^y, Ω^y)`.
+If `D_v f = s μ` (for instance `f ∈ BV(Ω)`), the mollifications satisfy `∂_v (ρ ⋆ f) = ρ ⋆ D_v f`,
+so that `∫ |∂_v (ρ ⋆ f)| ≤ |D_v f|(Ω)` on compact subsets. By Fubini, lower semicontinuity on the
+line and Fatou's lemma, `∫ V(f^y, Ω^y) dy ≤ |D_v f|(Ω)`; in order to avoid measurability problems
+this is stated with a measurable majorant of `y ↦ V(f^y, Ω^y)`.
 
 ## Main declarations
 
-* `MemBV.fderiv_mollifyFun_apply`: `∂_v (ρ ⋆ f) = ρ ⋆ D_v f`.
-* `MemBV.lintegral_fderiv_mollifyFun_le`.
-* `MemBV.exists_majorant_variation_slice`.
+* `HasDirDeriv.fderiv_mollifyFun_apply`: `∂_v (ρ ⋆ f) = ρ ⋆ D_v f`.
+* `HasDirDeriv.lintegral_fderiv_mollifyFun_le`.
+* `HasDirDeriv.exists_majorant_variation_slice`.
 -/
 
 open MeasureTheory Distribution TopologicalSpace Set Metric Filter Topology
@@ -34,13 +34,16 @@ variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDim
 
 namespace BV
 
-/-- `∂_v (ρ ⋆ f) (x) = ∫ ρ(x - z) ν_f(z) v d|Df|(z)`, if `ρ(x - ·)` is supported in `Ω`. -/
-theorem MemBV.fderiv_mollifyFun_apply {f : E → ℝ} (hf : MemBV Ω f) (ρ : ContDiffBump (0 : E))
-    {x : E} (hx : closedBall x ρ.rOut ⊆ Ω) (v : E) :
+variable {f : E → ℝ} {v : E} {μ : Measure E} {s : E → ℝ}
+
+/-- `∂_v (ρ ⋆ f) (x) = ∫ ρ(x - z) s(z) dμ(z)` if `D_v f = s μ` and `ρ(x - ·)` is supported
+in `Ω`. -/
+theorem HasDirDeriv.fderiv_mollifyFun_apply (hf : HasDirDeriv Ω f v μ s)
+    (ρ : ContDiffBump (0 : E)) {x : E} (hx : closedBall x ρ.rOut ⊆ Ω) :
     fderiv ℝ (mollifyFun ρ volume ((Ω : Set E).indicator f)) x v =
-      ∫ z, ρ.normed volume (x - z) * polarExt Ω f z v ∂(varPush Ω f) := by
+      ∫ z, ρ.normed volume (x - z) * s z ∂μ := by
   set F := (Ω : Set E).indicator f with hF
-  have hFi : Integrable F := (integrable_indicator_iff Ω.isOpen.measurableSet).2 hf.1
+  have hFi : Integrable F := (integrable_indicator_iff Ω.isOpen.measurableSet).2 hf.integrableOn
   set η : E → ℝ := ρ.normed volume with hη
   have hηs : ContDiff ℝ ((⊤ : ℕ∞) : WithTop ℕ∞) η := ρ.contDiff_normed
   have hηc : HasCompactSupport η := ρ.hasCompactSupport_normed
@@ -61,13 +64,8 @@ theorem MemBV.fderiv_mollifyFun_apply {f : E → ℝ} (hf : MemBV Ω f) (ρ : Co
     rw [show (⇑ψ : E → ℝ) = fun z ↦ η (x - z) from rfl,
       (hd.hasLineDerivAt v).lineDeriv]
     simp
-  have h1 := hf.integral_mul_lineDeriv_eq_polar ψ v
-  have h2 : ∫ z : Ω, ψ z * polarDensity Ω f z v ∂(totalVariation Ω f) =
-      ∫ z, η (x - z) * polarExt Ω f z v ∂(varPush Ω f) := by
-    unfold varPush
-    rw [measurableEmbedding_val.integral_map]
-    simp only [polarExt_coe, hψ]
-  rw [← h2, ← neg_neg (∫ z : Ω, _ ∂_), ← h1]
+  rw [show (∫ z, η (x - z) * s z ∂μ) = ∫ z, ψ z * s z ∂μ from rfl,
+    ← neg_neg (∫ z, ψ z * s z ∂μ), ← hf.integral_eq ψ]
   -- the derivative of the convolution
   have h3 := (hηc.hasFDerivAt_convolution_left (ContinuousLinearMap.lsmul ℝ ℝ)
     (hηs.of_le (by simp)) hFi.locallyIntegrable x).fderiv
@@ -94,21 +92,21 @@ theorem MemBV.fderiv_mollifyFun_apply {f : E → ℝ} (hf : MemBV Ω f) (ρ : Co
     rw [h5]; simp
 
 /-- `∫_S |∂_v (ρ ⋆ f)| ≤ |D_v f|(Ω)`. -/
-theorem MemBV.lintegral_fderiv_mollifyFun_le {f : E → ℝ} (hf : MemBV Ω f)
+theorem HasDirDeriv.lintegral_fderiv_mollifyFun_le (hf : HasDirDeriv Ω f v μ s)
     (ρ : ContDiffBump (0 : E)) {S : Set E} (hS : MeasurableSet S)
-    (hSΩ : ∀ x ∈ S, closedBall x ρ.rOut ⊆ Ω) (v : E) :
+    (hSΩ : ∀ x ∈ S, closedBall x ρ.rOut ⊆ Ω) :
     ∫⁻ x in S, ‖fderiv ℝ (mollifyFun ρ volume ((Ω : Set E).indicator f)) x v‖ₑ ≤
-      ∫⁻ z, ‖polarExt Ω f z v‖ₑ ∂(varPush Ω f) := by
+      ∫⁻ z, ‖s z‖ₑ ∂μ := by
   set η : E → ℝ := ρ.normed volume with hη
   have hηc : Continuous η := ρ.continuous_normed
-  have hp : Measurable fun z ↦ polarExt Ω f z v :=
-    hf.measurable_polarExt.apply_continuousLinearMap v
+  have hp : Measurable s := hf.measurable
+  have := hf.sFinite
   have h1 : ∀ x ∈ S, ‖fderiv ℝ (mollifyFun ρ volume ((Ω : Set E).indicator f)) x v‖ₑ ≤
-      ∫⁻ z, ‖η (x - z)‖ₑ * ‖polarExt Ω f z v‖ₑ ∂(varPush Ω f) := fun x hx ↦ by
-    rw [hf.fderiv_mollifyFun_apply ρ (hSΩ x hx) v]
+      ∫⁻ z, ‖η (x - z)‖ₑ * ‖s z‖ₑ ∂μ := fun x hx ↦ by
+    rw [hf.fderiv_mollifyFun_apply ρ (hSΩ x hx)]
     refine (eNorm_integral_le_lintegral_eNorm _).trans (le_of_eq ?_)
     exact lintegral_congr fun z ↦ eNorm_mul _ _
-  have hm : Measurable (Function.uncurry fun x z ↦ ‖η (x - z)‖ₑ * ‖polarExt Ω f z v‖ₑ) :=
+  have hm : Measurable (Function.uncurry fun x z ↦ ‖η (x - z)‖ₑ * ‖s z‖ₑ) :=
     ((hηc.measurable.comp (measurable_fst.sub measurable_snd)).eNorm).mul
       (hp.comp measurable_snd).eNorm
   have hη1 : ∀ z, ∫⁻ x, ‖η (x - z)‖ₑ = 1 := fun z ↦ by
@@ -118,11 +116,11 @@ theorem MemBV.lintegral_fderiv_mollifyFun_le {f : E → ℝ} (hf : MemBV Ω f)
       rw [← ρ.integral_normed (μ := volume)]
       exact integral_congr_ae (ae_of_all _ fun x ↦ Real.norm_of_nonneg (ρ.nonneg_normed x))
     rw [this, ENNReal.ofReal_one]
-  calc _ ≤ ∫⁻ x in S, ∫⁻ z, ‖η (x - z)‖ₑ * ‖polarExt Ω f z v‖ₑ ∂(varPush Ω f) :=
+  calc _ ≤ ∫⁻ x in S, ∫⁻ z, ‖η (x - z)‖ₑ * ‖s z‖ₑ ∂μ :=
         setLIntegral_mono' hS h1
-    _ ≤ ∫⁻ x, ∫⁻ z, ‖η (x - z)‖ₑ * ‖polarExt Ω f z v‖ₑ ∂(varPush Ω f) :=
+    _ ≤ ∫⁻ x, ∫⁻ z, ‖η (x - z)‖ₑ * ‖s z‖ₑ ∂μ :=
         setLIntegral_le_lintegral _ _
-    _ = ∫⁻ z, (∫⁻ x, ‖η (x - z)‖ₑ * ‖polarExt Ω f z v‖ₑ) ∂(varPush Ω f) :=
+    _ = ∫⁻ z, (∫⁻ x, ‖η (x - z)‖ₑ * ‖s z‖ₑ) ∂μ :=
         lintegral_lintegral_swap hm.aemeasurable
     _ = _ := by
         refine lintegral_congr fun z ↦ ?_
@@ -159,16 +157,16 @@ variable {W : Type*} [NormedAddCommGroup W] [NormedSpace ℝ W] [FiniteDimension
   [MeasureSpace W] [BorelSpace W] [SFinite (volume : Measure W)] {Φ : (W × ℝ) ≃L[ℝ] E}
 
 /-- **The variation of the slices**: `∫ V(f^y, Ω^y) dy ≤ |D_v f|(Ω)`, with a measurable majorant. -/
-theorem MemBV.exists_majorant_variation_slice
-    (hΦ : MeasurePreserving Φ (volume : Measure (W × ℝ)) volume) {f : E → ℝ} (hfm : Measurable f)
-    (hf : MemBV Ω f) : ∃ G : W → ℝ≥0∞, Measurable G ∧
+theorem HasDirDeriv.exists_majorant_variation_slice
+    (hΦ : MeasurePreserving Φ (volume : Measure (W × ℝ)) volume) (hfm : Measurable f)
+    (hf : HasDirDeriv Ω f (sliceDir Φ) μ s) : ∃ G : W → ℝ≥0∞, Measurable G ∧
       (∀ᵐ y, variation (sliceOpens Φ Ω y) (slice Φ f y) ≤ G y) ∧
-      ∫⁻ y, G y ≤ ∫⁻ z, ‖polarExt Ω f z (sliceDir Φ)‖ₑ ∂(varPush Ω f) := by
+      ∫⁻ y, G y ≤ ∫⁻ z, ‖s z‖ₑ ∂μ := by
   set v := sliceDir Φ with hv
   set F := (Ω : Set E).indicator f with hF
   have hFm : Measurable F := hfm.indicator Ω.isOpen.measurableSet
-  have hFi : Integrable F := (integrable_indicator_iff Ω.isOpen.measurableSet).2 hf.1
-  obtain ⟨ρ, hρΩ, hρL⟩ := exists_mollifiers hf.1
+  have hFi : Integrable F := (integrable_indicator_iff Ω.isOpen.measurableSet).2 hf.integrableOn
+  obtain ⟨ρ, hρΩ, hρL⟩ := exists_mollifiers hf.integrableOn
   set g : ℕ → E → ℝ := fun k ↦ mollifyFun (ρ k) volume F with hg
   have hgs : ∀ k, ContDiff ℝ ((⊤ : ℕ∞) : WithTop ℕ∞) (g k) := fun k ↦ contDiff_mollifyFun _ hFi
   have hgi : ∀ k, Integrable (g k) := fun k ↦ integrable_mollifyFun volume _ hFi
@@ -257,6 +255,6 @@ theorem MemBV.exists_majorant_variation_slice
     rw [hG]
     beta_reduce
     rw [lintegral_slice hΦ (hDm k), hD, lintegral_indicator (hem k)]
-    exact hf.lintegral_fderiv_mollifyFun_le (ρ k) (hem k) (hρΩ k) v
+    exact hf.lintegral_fderiv_mollifyFun_le (ρ k) (hem k) (hρΩ k)
 
 end BV

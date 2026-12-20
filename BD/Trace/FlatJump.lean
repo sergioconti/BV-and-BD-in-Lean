@@ -22,9 +22,11 @@ vanishes `μ`-a.e. on `U` (`IsOpen.ae_eq_zero_of_integral_contDiff_smul_eq_zero`
 
 ## Main declarations
 
+* `HasVertDeriv.integral_trace_sub_eq`: `∫_U ψ (γ⁺ - γ⁻) = ∫_{U × {0}} ψ q dm`.
 * `HasVertDeriv.ae_eq_zero_of_trace_eq`.
+* `HasVertDeriv.setIntegral_trace_sub_eq`: `∫_A (γ⁺ - γ⁻) dy = ∫_{A × {0}} q dm`.
 * `FlatJump.tent`: the tent function `K_s`; `FlatJump.integral_deriv_tent`: Fubini for it.
-* `FlatJump.measure_eq_zero_of_integral_eq`: the uniqueness step.
+* `FlatJump.measure_eq_zero_of_integral_eq`, `FlatJump.setIntegral_eq_of_integral_eq`: uniqueness.
 -/
 
 open MeasureTheory Metric Set Filter Topology Module
@@ -245,18 +247,68 @@ lemma measure_eq_zero_of_integral_eq {U : Set W} (hU : IsOpen U) {f g : W → �
   rw [lintegral_congr_ae ((ae_restrict_iff' hS).2 hS0)]
   simp
 
+/-- Uniqueness: if `∫_U ψ f dy = ∫ ψ g dν` for all smooth `ψ` compactly supported in `U`, then
+`∫_S f dy = ∫_S g dν` for every measurable `S ⊆ U`. -/
+lemma setIntegral_eq_of_integral_eq {U : Set W} (hU : IsOpen U) {f g : W → ℝ}
+    (hf : IntegrableOn f U) (ν : Measure W) [IsFiniteMeasure ν] (hg : Measurable g)
+    (hgb : ∀ y, ‖g y‖ ≤ 1)
+    (h : ∀ ψ : W → ℝ, ContDiff ℝ ∞ ψ → HasCompactSupport ψ → tsupport ψ ⊆ U →
+      ∫ y in U, ψ y * f y = ∫ y, ψ y * g y ∂ν)
+    {S : Set W} (hS : MeasurableSet S) (hSU : S ⊆ U) :
+    ∫ y in S, f y = ∫ y in S, g y ∂ν := by
+  set μ : Measure W := volume.restrict U + ν with hμ
+  have h1 : volume.restrict U ≪ μ := Measure.AbsolutelyContinuous.rfl.add_right _
+  have h2 : ν ≪ μ := by
+    intro s hs
+    rw [hμ, add_apply, add_eq_zero] at hs
+    exact hs.2
+  have hgi : Integrable g ν :=
+    (integrable_const (1 : ℝ)).mono' hg.aestronglyMeasurable (ae_of_all _ hgb)
+  have hint : Integrable (fun y => ((volume.restrict U).rnDeriv μ y).toReal * f y -
+      (ν.rnDeriv μ y).toReal * g y) μ :=
+    ((integrable_toReal_rnDeriv_mul_iff h1).2 hf).sub
+      ((integrable_toReal_rnDeriv_mul_iff h2).2 hgi)
+  have hzero := hU.ae_eq_zero_of_integral_contDiff_smul_eq_zero
+    (hint.locallyIntegrable.locallyIntegrableOn U) (fun ψ hψ hψc hψU => by
+      obtain ⟨C, hC⟩ := hψ.continuous.bounded_above_of_compact_support hψc
+      have hψf : Integrable (fun y => ψ y * f y) (volume.restrict U) :=
+        hf.bdd_mul hψ.continuous.aestronglyMeasurable (ae_of_all _ hC)
+      have hψg : Integrable (fun y => ψ y * g y) ν :=
+        hgi.bdd_mul hψ.continuous.aestronglyMeasurable (ae_of_all _ hC)
+      have e : (fun y => ψ y • (((volume.restrict U).rnDeriv μ y).toReal * f y -
+          (ν.rnDeriv μ y).toReal * g y)) = fun y =>
+          ((volume.restrict U).rnDeriv μ y).toReal * (ψ y * f y) -
+            (ν.rnDeriv μ y).toReal * (ψ y * g y) := by
+        ext y; rw [smul_eq_mul]; ring
+      rw [e, integral_sub ((integrable_toReal_rnDeriv_mul_iff h1).2 hψf)
+        ((integrable_toReal_rnDeriv_mul_iff h2).2 hψg), integral_toReal_rnDeriv_mul h1,
+        integral_toReal_rnDeriv_mul h2, h ψ hψ hψc hψU, sub_self])
+  have eS : ∫ y in S, f y = ∫ y in U, S.indicator f y := by
+    rw [integral_indicator hS, Measure.restrict_restrict hS, inter_eq_left.2 hSU]
+  rw [eS, ← integral_indicator hS, ← integral_toReal_rnDeriv_mul h1,
+    ← integral_toReal_rnDeriv_mul h2]
+  refine integral_congr_ae ?_
+  filter_upwards [hzero] with y hy
+  by_cases hyS : y ∈ S
+  · rw [indicator_of_mem hyS, indicator_of_mem hyS]
+    exact sub_eq_zero.1 (hy (hSU hyS))
+  · simp [indicator_of_notMem hyS]
+
 end FlatJump
 
 open FlatJump in
-/-- **`q = 0` on the part of `U × {0}` where the traces agree.** -/
-theorem HasVertDeriv.ae_eq_zero_of_trace_eq {U : Set W} {δ : ℝ} {G : W × ℝ → ℝ}
+/-- **The jump part on `U × {0}`**: `∫_U ψ (γ⁺ - γ⁻) dy = ∫_{U × {0}} ψ q dm` for smooth `ψ` with
+compact support in `U`; the traces are integrable on `U`. -/
+theorem HasVertDeriv.integral_trace_sub_eq {U : Set W} {δ : ℝ} {G : W × ℝ → ℝ}
     {m : Measure (W × ℝ)} {q : W × ℝ → ℝ} (h : HasVertDeriv U δ G m q) {γp γm : W → ℝ}
     (hp : Measurable γp) (hm : Measurable γm)
     (h1p : ∀ s ∈ Ioo 0 δ,
       ∫⁻ y in U, ‖s⁻¹ * (∫ t in Ioo 0 s, G (y, t)) - γp y‖ₑ ≤ m (U ×ˢ Ioc 0 s))
     (h1m : ∀ s ∈ Ioo 0 δ,
       ∫⁻ y in U, ‖s⁻¹ * (∫ t in Ioo (-s) 0, G (y, t)) - γm y‖ₑ ≤ m (U ×ˢ Ico (-s) 0)) :
-    ∀ᵐ p ∂m, p.2 = 0 → p.1 ∈ U → γp p.1 = γm p.1 → q p = 0 := by
+    IntegrableOn γp U ∧ IntegrableOn γm U ∧
+      ∀ ψ : W → ℝ, ContDiff ℝ ∞ ψ → HasCompactSupport ψ → tsupport ψ ⊆ U →
+        ∫ y in U, ψ y * (γp y - γm y) = ∫ p in U ×ˢ {0}, ψ p.1 * q p ∂m := by
   have hUm : MeasurableSet U := h.isOpen.measurableSet
   have hδ := h.pos
   have hs2 : δ / 2 ∈ Ioo 0 δ := ⟨half_pos hδ, half_lt_self hδ⟩
@@ -382,6 +434,21 @@ theorem HasVertDeriv.ae_eq_zero_of_trace_eq {U : Set W} {δ : ℝ} {G : W × ℝ
     rw [show (fun y => ψ y * (γp y - γm y)) = fun y => -(ψ y * (γm y - γp y)) by ext; ring,
       integral_neg, hlim, neg_neg,
       setIntegral_indicator ((measurableSet_singleton 0).preimage measurable_snd), hset]
+  exact ⟨hγp, hγm, key⟩
+
+open FlatJump in
+/-- **`q = 0` on the part of `U × {0}` where the traces agree.** -/
+theorem HasVertDeriv.ae_eq_zero_of_trace_eq {U : Set W} {δ : ℝ} {G : W × ℝ → ℝ}
+    {m : Measure (W × ℝ)} {q : W × ℝ → ℝ} (h : HasVertDeriv U δ G m q) {γp γm : W → ℝ}
+    (hp : Measurable γp) (hm : Measurable γm)
+    (h1p : ∀ s ∈ Ioo 0 δ,
+      ∫⁻ y in U, ‖s⁻¹ * (∫ t in Ioo 0 s, G (y, t)) - γp y‖ₑ ≤ m (U ×ˢ Ioc 0 s))
+    (h1m : ∀ s ∈ Ioo 0 δ,
+      ∫⁻ y in U, ‖s⁻¹ * (∫ t in Ioo (-s) 0, G (y, t)) - γm y‖ₑ ≤ m (U ×ˢ Ico (-s) 0)) :
+    ∀ᵐ p ∂m, p.2 = 0 → p.1 ∈ U → γp p.1 = γm p.1 → q p = 0 := by
+  have hUm : MeasurableSet U := h.isOpen.measurableSet
+  have hδ := h.pos
+  obtain ⟨hγp, hγm, key⟩ := h.integral_trace_sub_eq hp hm h1p h1m
   -- the measure `ν = Prod.fst_* (m ⌞ U × {0})`
   have h0U : U ×ˢ ({0} : Set ℝ) ⊆ U ×ˢ Ioo (-δ) δ :=
     Set.prod_mono subset_rfl (singleton_subset_iff.2 ⟨neg_lt_zero.2 hδ, hδ⟩)
@@ -412,5 +479,49 @@ theorem HasVertDeriv.ae_eq_zero_of_trace_eq {U : Set W} {δ : ℝ} {G : W × ℝ
   refine ⟨⟨⟨h1, h3⟩, ?_⟩, h1, h2⟩
   simp only [mem_preimage, mem_compl_iff, mem_singleton_iff]
   rwa [show ((p.1, 0) : W × ℝ) = p from Prod.ext rfl h2.symm]
+
+open FlatJump in
+/-- **The jump part on `U × {0}`**, measure form: `∫_A (γ⁺ - γ⁻) dy = ∫_{A × {0}} q dm` for every
+measurable `A ⊆ U`. -/
+theorem HasVertDeriv.setIntegral_trace_sub_eq {U : Set W} {δ : ℝ} {G : W × ℝ → ℝ}
+    {m : Measure (W × ℝ)} {q : W × ℝ → ℝ} (h : HasVertDeriv U δ G m q) {γp γm : W → ℝ}
+    (hp : Measurable γp) (hm : Measurable γm)
+    (h1p : ∀ s ∈ Ioo 0 δ,
+      ∫⁻ y in U, ‖s⁻¹ * (∫ t in Ioo 0 s, G (y, t)) - γp y‖ₑ ≤ m (U ×ˢ Ioc 0 s))
+    (h1m : ∀ s ∈ Ioo 0 δ,
+      ∫⁻ y in U, ‖s⁻¹ * (∫ t in Ioo (-s) 0, G (y, t)) - γm y‖ₑ ≤ m (U ×ˢ Ico (-s) 0))
+    {A : Set W} (hA : MeasurableSet A) (hAU : A ⊆ U) :
+    ∫ y in A, (γp y - γm y) = ∫ p in A ×ˢ {0}, q p ∂m := by
+  have hUm : MeasurableSet U := h.isOpen.measurableSet
+  have hδ := h.pos
+  obtain ⟨hγp, hγm, key⟩ := h.integral_trace_sub_eq hp hm h1p h1m
+  have h0U : U ×ˢ ({0} : Set ℝ) ⊆ U ×ˢ Ioo (-δ) δ :=
+    Set.prod_mono subset_rfl (singleton_subset_iff.2 ⟨neg_lt_zero.2 hδ, hδ⟩)
+  have : IsFiniteMeasure (m.restrict (U ×ˢ ({0} : Set ℝ))) :=
+    isFiniteMeasure_restrict.2 (ne_top_of_le_ne_top h.finite.ne (measure_mono h0U))
+  set ν : Measure W := (m.restrict (U ×ˢ ({0} : Set ℝ))).map Prod.fst with hν
+  have hq0 : Measurable fun y : W => q (y, 0) := h.measurable.comp measurable_prodMk_right
+  have key' : ∀ ψ : W → ℝ, ContDiff ℝ ∞ ψ → HasCompactSupport ψ → tsupport ψ ⊆ U →
+      ∫ y in U, ψ y * (γp y - γm y) = ∫ y, ψ y * q (y, 0) ∂ν := by
+    intro ψ hψ hψc hψU
+    rw [key ψ hψ hψc hψU, hν, integral_map (f := fun y => ψ y * q (y, 0))
+      measurable_fst.aemeasurable (hψ.continuous.measurable.mul hq0).aestronglyMeasurable]
+    refine setIntegral_congr_fun (hUm.prod (measurableSet_singleton 0)) fun p hp => ?_
+    obtain ⟨-, hp2⟩ := hp
+    rw [mem_singleton_iff] at hp2
+    simp only [← hp2]
+  rw [setIntegral_eq_of_integral_eq (f := fun y => γp y - γm y) h.isOpen (hγp.sub hγm) ν hq0
+    (fun y => (Real.norm_eq_abs _).trans_le (h.abs_le (y, 0))) key' hA hAU, hν,
+    setIntegral_map hA hq0.aestronglyMeasurable measurable_fst.aemeasurable,
+    Measure.restrict_restrict (measurable_fst hA)]
+  have e : Prod.fst ⁻¹' A ∩ U ×ˢ ({0} : Set ℝ) = A ×ˢ {0} := by
+    ext p
+    simp only [mem_inter_iff, mem_preimage, mem_prod, mem_singleton_iff]
+    exact ⟨fun h => ⟨h.1, h.2.2⟩, fun h => ⟨h.1, hAU h.1, h.2⟩⟩
+  rw [e]
+  refine setIntegral_congr_fun (hA.prod (measurableSet_singleton 0)) fun p hp => ?_
+  obtain ⟨-, hp2⟩ := hp
+  rw [mem_singleton_iff] at hp2
+  simp only [← hp2]
 
 end BD

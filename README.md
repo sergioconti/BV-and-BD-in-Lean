@@ -21,11 +21,17 @@ slicing. No `sorry`.
 measure (namespace `BV.Euclidean`); readers should start with the showcase and the glossary
 below.
 
+`BD` is a library on functions of bounded deformation on open subsets of `ℝⁿ`, built on `BV`:
+null sets and lower semicontinuity of `|Eu|`, the Korn–Poincaré inequality, traces on Lipschitz
+graphs, the jump set (`𝓗^{n-1}(Θ_u \ J_u) = 0`, rectifiability) and the jump formula, the
+decomposition `Eu = e(u) dx + E^j u + E^c u`, `SBD` and `SBD^p`, and slicing. `BD/Main.lean`
+restates its headline theorems (namespace `BD.Main`).
+
 ## Showcase
 
-`Showcase/Statements.lean` imports **only Mathlib**. In about 200 lines it defines total variation,
-`BV`, perimeter, points of density `1/2`, approximate discontinuity and jump points from scratch,
-and states six results as propositions:
+`Showcase/Statements.lean` imports **only Mathlib**. In under 300 lines it defines total variation,
+`BV`, perimeter, points of density `1/2`, approximate discontinuity and jump points, and for `BD`
+the representation `Eu = σ μ`, from scratch, and states seven results as propositions:
 
 - the derivative of a `BV` function is a measure, with `|Df|(Ω) = V(f, Ω)`;
 - the coarea formula `V(f, Ω) = ∫ P({f > t}, Ω) dt`;
@@ -33,10 +39,12 @@ and states six results as propositions:
 - Federer–Vol'pert: `S_f` is countably `(n-1)`-rectifiable, `𝓗^{n-1}`-almost all of it is jump
   points, and `|Df| = |f⁺ - f⁻| 𝓗^{n-1}` on `S_f`;
 - the Besicovitch–Federer projection theorem (codimension one);
-- the relative isoperimetric inequality in balls.
+- the relative isoperimetric inequality in balls;
+- for `u ∈ BD(Ω)`: `J_u ⊆ Θ_u`, `𝓗^{n-1}(Θ_u \ J_u) = 0`, `Θ_u` is countably `(n-1)`-rectifiable,
+  `|Eu|` vanishes on `𝓗^{n-1}`-null sets, and `Eu = (u⁺ - u⁻) ⊙ ν_u 𝓗^{n-1}` on `Θ_u`.
 
 `𝓗^{n-1}` is Mathlib's Euclidean Hausdorff measure `μHE[n - 1]`. `Showcase/Proofs.lean` derives
-the statements from the library (through `Showcase/Bridge.lean`, which identifies the plain
+the statements from the libraries (through `Showcase/Bridge.lean`, which identifies the plain
 definitions with the library's and shows `μHE[d] = (ω_d / 2^d) μH[d]`) and prints their axioms.
 These are a representative selection, not a complete list of results.
 
@@ -69,31 +77,28 @@ names).
 | `BV/Chain` | composition with Lipschitz functions, Vol'pert's chain rule (scalar and vector-valued) |
 | `BV/SBV` | Ambrosio's closure and compactness theorems in `SBV` |
 | `BV/Trace` | Lipschitz domains, traces, Gauss–Green, extension operator |
-| `BV/Slicing` | one-dimensional slices, characterization of `BV` by slices |
+| `BV/Slicing` | one-dimensional slices (for functions whose derivative in one direction is a measure), characterization of `BV` by slices |
 
 ### `BD/`: functions of bounded deformation
 
 A second library, `BD`, next to `BV` (namespace `BD`).
 
-| File | Contents |
+| Directory / file | Contents |
 |---|---|
-| `BD/Defs.lean` | definitions only: `Eu`, `\|Eu\|`, `BD(Ω)`, `BD_loc(Ω)`, mean oscillation, discontinuity and jump sets, the density set `Θ_u` |
-| `BD/Basic.lean` | `Eu` is determined by `u`; `\|Eu\|` is its total variation; `C¹` fields; relations between the notions of limit |
-| `BD/Operations.lean` | restriction, rigid motions, sums, cutoff: `E(ηu) = η Eu + ∇η ⊙ u` |
-| `BD/NullSets.lean` | `\|Eu\|(N) = 0` if `ℋ^{n-1}(N) = 0` |
-| `BD/Semicontinuity.lean` | `\|Eu\|` by duality, lower semicontinuity under `L¹` convergence |
-| `BD/KornPoincare.lean`, `BD/KornPoincare/` | Korn–Poincaré on balls: `∫_{B_t} \|u - ρ\| ≤ C t \|Eu\|(B_t)` with `ρ` rigid |
-| `BD/Density.lean` | `Θ^ε_u` (upper `(n-1)`-density of `\|Eu\|` above `ε`); `ε ℋ^{n-1} ≤ 8^{n-1} \|Eu\|` there |
-| `BD/Projection.lean` | `\|Eu\|(P) = 0` if the projections of `P` are `ℋ^{n-1}`-null in a dense set of directions |
-| `BD/LipschitzTest.lean` | `∂_ξ(u·ξ) = ⟨Eu ξ, ξ⟩` tested with Lipschitz functions |
-| `BD/Trace.lean`, `BD/Trace/` | one-sided limits of `u·ξ` on Lipschitz graphs (`Trace.lean`); traces for `∂_t G = q m` in flat coordinates (`Flat`, `FlatLimit`, `FlatJump`), limits on half balls (`Side`) |
-| `BD/JumpSet.lean` | Ambrosio–Coscia–Dal Maso 1997, Prop. 3.5: `ℋ^{n-1}(Θ_u \ J_u) = 0` |
+| `BD/Defs.lean` | definitions only: `Eu`, `\|Eu\|`, `BD(Ω)`, `BD_loc(Ω)`, mean oscillation, discontinuity and jump sets, the density set `Θ_u`, the parts of `Eu`, `SBD(Ω)`, `SBD^p(Ω)` |
+| `BD/Basic` | `Eu` is determined by `u`, `C¹` fields, notions of limit (`Basic`); restriction, rigid motions, sums, cutoff (`Operations`); `\|Eu\|` vanishes on `ℋ^{n-1}`-null sets (`NullSets`) and on sets with null projections (`Projection`); Lipschitz test functions (`LipschitzTest`); `\|Eu\|` by duality, lower semicontinuity (`Semicontinuity`); two-valued fields across a Lipschitz graph (`TwoValued`) |
+| `BD/KornPoincare` | Korn–Poincaré on balls: `∫_{B_t} \|u - ρ\| ≤ C t \|Eu\|(B_t)` with `ρ` rigid |
+| `BD/Trace` | traces `γ^±` of `u` on the two sides of a Lipschitz graph (`Trace.lean`); one-sided limits of `u·ξ` (`Directional`), traces for `∂_t G = q m` in flat coordinates (`Flat`, `FlatLimit`, `FlatJump`), limits on one side and on half balls (`Side`) |
+| `BD/Jump` | the jump set: `Θ^ε_u` (`Density`); Ambrosio–Coscia–Dal Maso 1997, Prop. 3.5, `ℋ^{n-1}(Θ_u \ J_u) = 0` (`Set`); `J_u ⊆ Θ_u` (`PositiveDensity`); the jump formula on a Lipschitz graph (`Part`) and `Eu ⌞ J_u = (u⁺ - u⁻) ⊙ ν_u 𝓗^{n-1} ⌞ J_u` (`Formula`); flatness at jump points (`Flatness`); limits of ball averages (`Averages`) |
+| `BD/Decomposition.lean` | `\|Eu\| = \|e(u)\| dx + \|Eu\| ⌞ J_u + \|E^c u\|`; the Cantor part vanishes on `ℋ^{n-1}`-σ-finite sets |
+| `BD/SBD` | `SBD(Ω)`, `SBD^p(Ω)`: structure, a criterion, examples |
+| `BD/Slicing` | slicing: `⟨Eu ξ, ξ⟩(B) = ∫ Du^ξ_y(B^ξ_y) dy`, `\|⟨Eu ξ, ξ⟩\|(B) = ∫ \|Du^ξ_y\|(B^ξ_y) dy` (`Basic`); the absolutely continuous and jump parts of the slices, slices of `SBD` fields are `SBV` (`Fine`); characterization of `BD` by slices (`Converse`) |
 | `BD/Main.lean` | the headline results of `BD` (namespace `BD.Main`), for users of the library |
 
 ### Documentation
 
 - `docs/bv_and_bd.tex` ([PDF](docs/bv_and_bd.pdf)): overview (structure, conventions, main results
-  in words; 7 pages).
+  in words; 8 pages).
 - `docs/bv_and_bd_reference.tex` ([PDF](docs/bv_and_bd_reference.pdf)): reference with precise
   statements, Lean names and proof ideas.
 

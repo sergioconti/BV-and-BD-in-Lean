@@ -22,6 +22,8 @@ function (`MemBV.exists_measures`) are unique as a signed measure.
   `|φ - g| < ε` on `Ω`.
 * `Measure.add_eq_add_of_integral_testFunction_eq`: if
   `∫ φ dμ - ∫ φ dν = ∫ φ dμ' - ∫ φ dν'` for all test functions, then `μ + ν' = μ' + ν`.
+* `Measure.ext_of_integral_contDiff_eq`: locally finite measures on `E` are determined by their
+  integrals of smooth functions with compact support.
 -/
 
 open MeasureTheory TopologicalSpace Set Function
@@ -149,5 +151,80 @@ theorem _root_.MeasureTheory.Measure.add_eq_add_of_integral_testFunction_eq
   simp only [toCc_apply] at h1 h2 h3 h4
   rw [abs_le] at h1 h2 h3 h4 ⊢
   constructor <;> nlinarith [h1, h2, h3, h4]
+
+/-- **Uniqueness**: locally finite measures on `E` are determined by their integrals of smooth
+functions with compact support. -/
+theorem _root_.MeasureTheory.Measure.ext_of_integral_contDiff_eq {μ ν : Measure E}
+    [IsLocallyFiniteMeasure μ] [IsLocallyFiniteMeasure ν]
+    (h : ∀ φ : E → ℝ, ContDiff ℝ ∞ φ → HasCompactSupport φ → ∫ x, φ x ∂μ = ∫ x, φ x ∂ν) :
+    μ = ν := by
+  refine Measure.ext_of_integral_eq_on_compactlySupported fun G ↦ ?_
+  have hGc := G.continuous
+  have hGs := G.hasCompactSupport
+  -- a smooth cutoff `χ = 1` on `tsupport G`, supported in a fixed compact `K`
+  obtain ⟨K', hK', hKK', -⟩ := exists_compact_between hGs.isCompact isOpen_univ (subset_univ _)
+  obtain ⟨χ, hχ, hχr, hχs, hχ1⟩ := exists_contDiff_support_eq_eq_one_iff (n := ⊤)
+    isOpen_interior hGs.isCompact.isClosed hKK'
+  have hχt : tsupport χ ⊆ K' := by
+    rw [tsupport, hχs]
+    exact closure_minimal interior_subset hK'.isClosed
+  have hχc : HasCompactSupport χ := hK'.of_isClosed_subset (isClosed_tsupport χ) hχt
+  have hμK : μ K' < ⊤ := hK'.measure_lt_top
+  have hνK : ν K' < ⊤ := hK'.measure_lt_top
+  have hGi : ∀ m : Measure E, IsLocallyFiniteMeasure m → Integrable G m := fun m _ ↦
+    hGc.integrable_of_hasCompactSupport hGs
+  -- the error bound for `φ = χ h`, `|h - G| < ε`
+  have key : ∀ ε > 0, |∫ x, G x ∂μ - ∫ x, G x ∂ν| ≤ ε * ((μ K').toReal + (ν K').toReal) := by
+    intro ε hε
+    obtain ⟨g, hg, hgG⟩ := (hGs.uniformContinuous_of_continuous hGc).exists_contDiff_dist_le hε
+    set φ : E → ℝ := fun x ↦ χ x * g x
+    have hφ : ContDiff ℝ ∞ φ := hχ.mul hg
+    have hφs : HasCompactSupport φ := HasCompactSupport.mul_right hχc
+    have hb : ∀ x, |φ x - G x| ≤ K'.indicator (fun _ ↦ ε) x := by
+      intro x
+      have hdist := hgG x
+      rw [Real.dist_eq] at hdist
+      by_cases hx : x ∈ tsupport (G : E → ℝ)
+      · rw [indicator_of_mem (hKK'.trans interior_subset hx)]
+        simp only [φ]
+        rw [hχ1 x |>.1 hx, one_mul]; exact hdist.le
+      · rw [image_eq_zero_of_notMem_tsupport hx, sub_zero] at hdist ⊢
+        by_cases hxK : x ∈ K'
+        · rw [indicator_of_mem hxK]
+          have hχx : |χ x| ≤ 1 := by
+            have := hχr (mem_range_self x)
+            rw [abs_of_nonneg this.1]
+            exact this.2
+          calc |χ x * g x| = |χ x| * |g x| := abs_mul _ _
+            _ ≤ 1 * |g x| := mul_le_mul_of_nonneg_right hχx (abs_nonneg _)
+            _ ≤ ε := by rw [one_mul]; exact hdist.le
+        · have : φ x = 0 := image_eq_zero_of_notMem_tsupport (fun h ↦ hxK (hχt
+            (tsupport_mul_subset_left h)))
+          rw [indicator_of_notMem hxK, this, abs_zero]
+    have hest : ∀ m : Measure E, IsLocallyFiniteMeasure m → m K' < ⊤ →
+        |∫ x, φ x ∂m - ∫ x, G x ∂m| ≤ ε * (m K').toReal := fun m _ hm ↦ by
+      rw [← integral_sub (hφ.continuous.integrable_of_hasCompactSupport hφs) (hGi m ‹_›)]
+      calc |∫ x, (φ x - G x) ∂m| ≤ ∫ x, |φ x - G x| ∂m := abs_integral_le_integral_abs
+        _ ≤ ∫ x, K'.indicator (fun _ ↦ ε) x ∂m := by
+          refine integral_mono ((hφ.continuous.integrable_of_hasCompactSupport hφs).sub
+            (hGi m ‹_›)).abs ?_ hb
+          exact (integrableOn_const (μ := m) (C := ε) hm.ne).integrable_indicator
+            hK'.measurableSet
+        _ = ε * (m K').toReal := by
+          rw [integral_indicator hK'.measurableSet, setIntegral_const, smul_eq_mul, mul_comm,
+            measureReal_def]
+    have h1 := hest μ ‹_› hμK
+    have h2 := hest ν ‹_› hνK
+    rw [h φ hφ hφs] at h1
+    rw [abs_le] at h1 h2 ⊢
+    constructor <;> nlinarith [h1, h2]
+  have hM : 0 ≤ (μ K').toReal + (ν K').toReal := by positivity
+  refine sub_eq_zero.1 (abs_nonpos_iff.1 (le_of_forall_pos_le_add fun δ hδ ↦ ?_))
+  have := key (δ / ((μ K').toReal + (ν K').toReal + 1)) (by positivity)
+  calc _ ≤ _ := this
+    _ ≤ δ := by
+      rw [div_mul_eq_mul_div, div_le_iff₀ (by linarith)]
+      nlinarith
+    _ = 0 + δ := (zero_add δ).symm
 
 end BV

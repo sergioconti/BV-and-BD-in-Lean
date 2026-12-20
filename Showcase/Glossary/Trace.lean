@@ -8,11 +8,11 @@ import BV.Main
 /-!
 # Glossary: Lipschitz domains, traces, slices
 
-The notions used by the sections "Traces and extension on Lipschitz domains" and "Slicing" of
-`BV/Main.lean`, characterized in plain Mathlib terms on `ℝⁿ = EuclideanSpace ℝ (Fin n)`. Notions
-explained in the earlier glossary files (`MemBV`, `variation`, `varPush`, `polarExt`,
-`lineDerivMeasure`, `derivDensityExt`, `𝓗[k]`, `reducedBoundary`, `reducedNormal`, ...) are used by
-name.
+The notions used by the sections "Traces and extension on Lipschitz domains", "The region above a
+Lipschitz graph" and "Slicing" of `BV/Main.lean`, characterized in plain Mathlib terms on
+`ℝⁿ = EuclideanSpace ℝ (Fin n)`. Notions explained in the earlier glossary files (`MemBV`,
+`variation`, `varPush`, `polarExt`, `lineDerivMeasure`, `derivDensityExt`, `𝓗[k]`, `projOrth`,
+`reducedBoundary`, `reducedNormal`, ...) are used by name.
 
 ## Main declarations
 
@@ -28,6 +28,11 @@ name.
   `Ω` up to an `𝓗^{n-1}`-null set, for a bounded Lipschitz domain.
 * `Showcase.Glossary.ae_innerNormal`: `reducedNormal ⊤ 1_Ω` is the inner unit normal of `Ω`,
   `𝓗^{n-1}`-a.e. on `∂Ω`.
+* `Showcase.Glossary.graphHeight_eq`, `Showcase.Glossary.lipGraph_eq`: the height
+  `⟨e, x⟩ - g (P_e x)` above the graph `Γ = lipGraph e g` of `g` over `e^⊥`, and `Γ` itself.
+* `Showcase.Glossary.inner_graphNormal`: `graphNormal e g x` is the gradient of the height,
+  normalized: `⟨ν_Γ(x), v⟩ = Dh(x) v / ‖Dh(x)‖`.
+* `Showcase.Glossary.isTransversal_iff`: `IsTransversal e L ξ` means `L ‖P_e ξ‖ < ⟨e, ξ⟩`.
 * `Showcase.Glossary.mem_lineSlice`, `Showcase.Glossary.coe_lineSlice`: the slice
   `lineSlice hm hv J hJ Ω y = {t | J y + t v ∈ Ω}`.
 -/
@@ -132,6 +137,41 @@ theorem ae_innerNormal (hn : 2 ≤ n) (hΩ : IsLipschitzDomain Ω)
   have h := hΩ.ae_tendsto_halfBall_density hb (holderConjugate hn)
   rw [← ae_normalizedHausdorff_iff] at h
   simpa only [halfBall, neg_apply, neg_pos, ← inter_assoc] using h
+
+/-! ### Lipschitz graphs -/
+
+section Graph
+
+variable (e : EuclideanSpace ℝ (Fin n)) (g : EuclideanSpace ℝ (Fin n) → ℝ)
+
+/-- **Height above a Lipschitz graph** (`BV.graphHeight e g`): `h(x) = ⟨e, x⟩ - g (P_e x)`, with
+`P_e = projOrth e` the orthogonal projection onto `e^⊥`. -/
+theorem graphHeight_eq (x : ℝⁿ) : graphHeight e g x = inner ℝ e x - g (projOrth e x) :=
+  rfl
+
+/-- **Lipschitz graph** (`BV.lipGraph e g`): for `‖e‖ = 1`, the graph `{y + g(y) e : y ∈ e^⊥}` of
+`g` over the hyperplane `e^⊥`, written as `{h = 0}`. -/
+theorem lipGraph_eq : lipGraph e g = {x : ℝⁿ | inner ℝ e x = g (projOrth e x)} := by
+  ext x
+  exact sub_eq_zero
+
+/-- **Normal of a Lipschitz graph** (`BV.graphNormal e g`): the normalized gradient of the height
+`h = graphHeight e g`, `⟨ν_Γ(x), v⟩ = Dh(x) v / ‖Dh(x)‖`. It is a unit vector pointing into
+`{h > 0}` wherever `h` is differentiable (`norm_graphNormal`), in particular at `𝓗^{n-1}`-a.e. point
+of the graph, and `0` elsewhere. -/
+theorem inner_graphNormal (x v : ℝⁿ) :
+    inner ℝ (graphNormal e g x) v =
+      fderiv ℝ (graphHeight e g) x v / ‖fderiv ℝ (graphHeight e g) x‖ := by
+  rw [graphNormal, real_inner_smul_left, InnerProductSpace.toDual_symm_apply,
+    LinearIsometryEquiv.norm_map, div_eq_inv_mul]
+
+/-- **Transversal direction** (`BV.IsTransversal e L ξ`): `L ‖P_e ξ‖ < ⟨e, ξ⟩`; then every line
+in direction `ξ` meets the graph of an `L`-Lipschitz `g` exactly once. -/
+theorem isTransversal_iff (L : ℝ≥0) (ξ : ℝⁿ) :
+    IsTransversal e L ξ ↔ (L : ℝ) * ‖projOrth e ξ‖ < inner ℝ e ξ :=
+  Iff.rfl
+
+end Graph
 
 /-! ### Slices -/
 

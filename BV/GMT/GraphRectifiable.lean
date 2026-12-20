@@ -41,6 +41,20 @@ def graphHeight (e : E) (g : E → ℝ) (x : E) : ℝ := ⟪e, x⟫ - g (projOrt
 /-- The graph `{x | ⟪e, x⟫ = g (projOrth e x)}` of `g` over `e^⊥`. -/
 def lipGraph (e : E) (g : E → ℝ) : Set E := {x | graphHeight e g x = 0}
 
+omit [FiniteDimensional ℝ E] in
+/-- Reversing the orientation: the height above the graph of `-g` over `(-e)^⊥ = e^⊥` is `-h`. -/
+theorem graphHeight_neg (e : E) (g : E → ℝ) :
+    graphHeight (-e) (fun y ↦ -g y) = fun x ↦ -graphHeight e g x := by
+  funext x
+  simp only [graphHeight, projOrth_apply, inner_neg_left, norm_neg, neg_div, neg_smul, smul_neg,
+    neg_neg]
+  ring
+
+omit [FiniteDimensional ℝ E] in
+theorem lipGraph_neg (e : E) (g : E → ℝ) : lipGraph (-e) (fun y ↦ -g y) = lipGraph e g := by
+  ext x
+  simp [lipGraph, graphHeight_neg]
+
 /-- `S` is covered by countably many Lipschitz graphs over hyperplanes. -/
 def IsGraphRectifiable (S : Set E) : Prop :=
   ∃ (e : ℕ → E) (g : ℕ → E → ℝ) (L : ℕ → ℝ≥0), (∀ i, ‖e i‖ = 1) ∧
@@ -81,6 +95,16 @@ theorem isGraphRectifiable_empty (hn : 0 < finrank ℝ E) : IsGraphRectifiable (
   obtain ⟨e, he⟩ := (NormedSpace.sphere_nonempty (x := (0 : E)) (r := 1)).2 zero_le_one
   exact ⟨fun _ ↦ e, fun _ _ ↦ 0, fun _ ↦ 0, fun _ ↦ mem_sphere_zero_iff_norm.1 he,
     fun _ ↦ LipschitzWith.const 0, empty_subset _⟩
+
+/-- Unions over a countable index set (in positive dimension, for the empty union). -/
+theorem IsGraphRectifiable.biUnion (hn : 0 < finrank ℝ E) {ι : Type*} {t : Set ι}
+    (ht : t.Countable) {S : ι → Set E} (h : ∀ i ∈ t, IsGraphRectifiable (S i)) :
+    IsGraphRectifiable (⋃ i ∈ t, S i) := by
+  rcases t.eq_empty_or_nonempty with rfl | hne
+  · simpa using isGraphRectifiable_empty hn
+  obtain ⟨f, rfl⟩ := ht.exists_eq_range hne
+  rw [biUnion_range]
+  exact IsGraphRectifiable.iUnion fun k ↦ h _ (mem_range_self k)
 
 omit [FiniteDimensional ℝ E] in
 theorem isClosed_lipGraph (e : E) {g : E → ℝ} (hg : Continuous g) : IsClosed (lipGraph e g) := by

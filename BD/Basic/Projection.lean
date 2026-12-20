@@ -3,15 +3,16 @@ Copyright (c) 2026 Sergio Conti. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sergio Conti
 -/
-import BD.NullSets
+import BD.Basic.NullSets
 import BV.GMT.BesicovitchFederer.Cone
 
 /-!
 # `|Eu|` vanishes on sets with null projections
 
 If the orthogonal projections of a measurable set `P` onto `ξ^⊥` are `ℋ^{n-1}`-null for all `ξ` in
-a dense set, then `|Eu|(P) = 0` ([ACD, Remark 3.3]). The proof is the one of `BD/NullSets.lean`:
-the cylinder `K + ℝ ξ` over a compact `K ⊆ P` is Lebesgue null, so `⟨σ ξ, ξ⟩ = 0` on `K`.
+a dense set, then `|Eu|(P) = 0` ([ACD, Remark 3.3]). The proof is the one of
+`BD/Basic/NullSets.lean`: the cylinder `K + ℝ ξ` over a compact `K ⊆ P` is Lebesgue null, so
+`⟨σ ξ, ξ⟩ = 0` on `K`.
 
 ## Main declarations
 

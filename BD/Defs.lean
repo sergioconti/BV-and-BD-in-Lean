@@ -11,7 +11,7 @@ import Mathlib
 This file contains only definitions: the symmetric gradient measure `Eu`, the spaces `BD(Ω)` and
 `BD_loc(Ω)`, and the quantities used for the fine properties of `BD` functions (mean
 oscillation, discontinuity and jump sets, the set of points of positive upper density of
-`|Eu|`). Proofs that they behave as they should are in `BD/Basic.lean`.
+`|Eu|`). Proofs that they behave as they should are in `BD/Basic/Basic.lean`.
 
 The setting differs from that of `BV/`: here we work in coordinates on `EuclideanSpace ℝ (Fin n)`,
 measure matrices in the Frobenius norm, and `Eu` is a measure on `ℝⁿ` that vanishes outside `Ω`.
@@ -36,6 +36,10 @@ Conventions:
 * `meanOsc`, `discontinuitySet`: the mean oscillation `ω_u(x)` and the set `{ω_u > 0}`.
 * `jumpSetMeas`, `jumpSetL1`: the jump set with limits in measure and with limits in `L¹`.
 * `densitySet`: the set `Θ_u` of points of positive upper `(n-1)`-density of `|Eu|`.
+* `strainPolar`, `strainDensity`: the densities `dEu/d|Eu|` and `e(u) = dEu/dx`.
+* `strainSing`, `strainJump`, `strainCantor`: the singular part `|E^s u|`, the jump part
+  `|E^j u| = |Eu| ⌞ J_u` and the Cantor part `|E^c u| = |E^s u| ⌞ (Ω ∖ J_u)`.
+* `IsSBD Ω u`, `IsSBDp p Ω u`: the spaces `SBD(Ω)` and `SBD^p(Ω)`.
 -/
 
 open MeasureTheory Metric Set Filter Topology
@@ -153,5 +157,40 @@ upper density; it is denoted by `H_u` in [ACD, (1.2)]. -/
 def densitySet (Ω : Set (E n)) (u : E n → E n) : Set (E n) :=
   {x ∈ Ω | 0 < limsup (fun r : ℝ => strainMeasure Ω u (ball x r) / ENNReal.ofReal (r ^ (n - 1)))
     (𝓝[>] 0)}
+
+/-! ## The decomposition of `Eu` and special fields of bounded deformation -/
+
+open Classical in
+/-- The density `σ = dEu/d|Eu|` of the symmetric gradient with respect to its total variation, for
+`u ∈ BD_loc(Ω)` (`0` if `Eu` is not a measure). It is unique `|Eu|`-almost everywhere. -/
+def strainPolar (Ω : Set (E n)) (u : E n → E n) : E n → Mat n :=
+  if h : ∃ σ, IsStrain Ω u (strainMeasure Ω u) σ then h.choose else 0
+
+/-- The approximate symmetric gradient `e(u)`: the density of the absolutely continuous part of
+`Eu` with respect to Lebesgue measure, `e(u) = σ d|Eu|/dx`. -/
+def strainDensity (Ω : Set (E n)) (u : E n → E n) (x : E n) : Mat n :=
+  ((strainMeasure Ω u).rnDeriv volume x).toReal • strainPolar Ω u x
+
+/-- The total variation `|E^s u|` of the singular part of `Eu` with respect to Lebesgue measure. -/
+def strainSing (Ω : Set (E n)) (u : E n → E n) : Measure (E n) :=
+  (strainMeasure Ω u).singularPart volume
+
+/-- The total variation `|E^j u| = |Eu| ⌞ J_u` of the jump part of `Eu`. -/
+def strainJump (Ω : Set (E n)) (u : E n → E n) : Measure (E n) :=
+  (strainMeasure Ω u).restrict (jumpSetL1 Ω u)
+
+/-- The total variation `|E^c u| = |E^s u| ⌞ (Ω ∖ J_u)` of the Cantor part of `Eu`. -/
+def strainCantor (Ω : Set (E n)) (u : E n → E n) : Measure (E n) :=
+  (strainSing Ω u).restrict (jumpSetL1 Ω u)ᶜ
+
+/-- `u ∈ SBD(Ω)`: `u ∈ BD(Ω)` and the Cantor part of `Eu` vanishes, so that
+`Eu = e(u) dx + Eu ⌞ J_u`. -/
+def IsSBD (Ω : Set (E n)) (u : E n → E n) : Prop :=
+  InBD Ω u ∧ strainCantor Ω u = 0
+
+/-- `u ∈ SBD^p(Ω)`: `u ∈ SBD(Ω)`, `e(u) ∈ L^p(Ω)` and `ℋ^{n-1}(J_u) < ∞`. -/
+def IsSBDp (p : ℝ≥0∞) (Ω : Set (E n)) (u : E n → E n) : Prop :=
+  IsSBD Ω u ∧ MemLp (strainDensity Ω u) p (volume.restrict Ω) ∧
+    μH[(n : ℝ) - 1] (jumpSetL1 Ω u) < ⊤
 
 end BD

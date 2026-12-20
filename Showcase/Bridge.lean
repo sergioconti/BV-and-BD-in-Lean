@@ -4,13 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sergio Conti
 -/
 import BV.Main
+import BD.Main
 import Showcase.Statements
 
 /-!
 # Showcase: the plain definitions agree with the library's
 
-The definitions of `Showcase/Statements.lean` are compared with those of the library `BV`, for an
-open set `Ω ⊆ ℝⁿ` regarded as `⟨Ω, hΩ⟩ : Opens ℝⁿ`.
+The definitions of `Showcase/Statements.lean` are compared with those of the libraries `BV` (for an
+open set `Ω ⊆ ℝⁿ` regarded as `⟨Ω, hΩ⟩ : Opens ℝⁿ`) and `BD`.
 
 ## Main declarations
 
@@ -23,6 +24,10 @@ open set `Ω ⊆ ℝⁿ` regarded as `⟨Ω, hΩ⟩ : Opens ℝⁿ`.
   `𝓗[d] = (ω_d / 2^d) μH[d]` of the library.
 * `Showcase.exists_isDerivMeasure`: for `f ∈ BV(Ω)`, `Df = ν |Df|` in the sense of
   `Showcase.IsDerivMeasure`, with `|Df|` the library's `varPush`.
+* `Showcase.IsStrainMeasure.isStrain`, `Showcase.upperDensitySet_eq`, `Showcase.isJumpVec_iff`,
+  `Showcase.inter_jumpSetVec_eq`, `Showcase.symProd_eq`: comparison with `BD.IsStrain`,
+  `BD.densitySet`, `BD.MeanLimit`, `BD.jumpSetL1`, `BD.symProd`.
+* `Showcase.euclideanHausdorffMeasure_eq_zero_iff`: null sets of `μHE[n - 1]` on `ℝⁿ`.
 -/
 
 open MeasureTheory TopologicalSpace Set Metric Filter Topology
@@ -165,5 +170,53 @@ theorem exists_isDerivMeasure (hn : 1 ≤ n) {Ω : Set (EuclideanSpace ℝ (Fin 
         rw [hz, hν₀i]
         conv_rhs => rw [← b.sum_repr (ψ z), map_sum]
         simp only [hψi, map_smul, smul_eq_mul, mul_comm]
+
+/-! ### Functions of bounded deformation -/
+
+/-- `Eu = σ μ` in the plain sense is the library's `BD.IsStrain`. -/
+theorem IsStrainMeasure.isStrain {Ω : Set (EuclideanSpace ℝ (Fin n))}
+    {u : EuclideanSpace ℝ (Fin n) → EuclideanSpace ℝ (Fin n)}
+    {μ : Measure (EuclideanSpace ℝ (Fin n))}
+    {σ : EuclideanSpace ℝ (Fin n) → EuclideanSpace ℝ (Fin n × Fin n)}
+    (h : IsStrainMeasure Ω u μ σ) : BD.IsStrain Ω u μ σ := by
+  obtain ⟨hfin, h0, hm, h1, hint⟩ := h
+  exact ⟨fun K _ _ ↦ measure_lt_top μ K, h0, hm, ae_of_all _ h1,
+    fun φ hφ hc hs i j ↦ hint φ ⟨hφ, hc, hs⟩ i j⟩
+
+/-- The plain `a ⊙ b` is the library's. -/
+theorem symProd_eq (a b : EuclideanSpace ℝ (Fin n)) : symProd a b = BD.symProd a b := rfl
+
+/-- The points of positive upper density of `|Eu|` are the library's `Θ_u`. -/
+theorem upperDensitySet_eq {Ω : Set (EuclideanSpace ℝ (Fin n))} (hΩ : IsOpen Ω)
+    {u : EuclideanSpace ℝ (Fin n) → EuclideanSpace ℝ (Fin n)}
+    {μ : Measure (EuclideanSpace ℝ (Fin n))}
+    {σ : EuclideanSpace ℝ (Fin n) → EuclideanSpace ℝ (Fin n × Fin n)} (h : BD.IsStrain Ω u μ σ) :
+    upperDensitySet Ω μ = BD.densitySet Ω u := by
+  rw [BD.densitySet, BD.strainMeasure_eq hΩ h]
+  rfl
+
+/-- A plain jump point is a jump point in the sense of `BD.jumpSetL1`. -/
+theorem isJumpVec_iff {u : EuclideanSpace ℝ (Fin n) → EuclideanSpace ℝ (Fin n)}
+    {x ν a b : EuclideanSpace ℝ (Fin n)} :
+    IsJumpVec u x ν a b ↔ ‖ν‖ = 1 ∧ a ≠ b ∧ BD.MeanLimit u (BD.halfBall x ν) a ∧
+      BD.MeanLimit u (BD.halfBall x (-ν)) b := by
+  have e : ∀ r, ball x r ∩ {y | inner ℝ (y - x) ν < 0} = BD.halfBall x (-ν) r := fun r ↦ by
+    ext y
+    simp only [BD.halfBall, mem_inter_iff, mem_ofPred_eq, inner_neg_right, neg_pos]
+  simp only [IsJumpVec, e]
+  rfl
+
+/-- In `Ω`, the plain jump set is the library's `J_u`. -/
+theorem inter_jumpSetVec_eq {Ω : Set (EuclideanSpace ℝ (Fin n))}
+    {u : EuclideanSpace ℝ (Fin n) → EuclideanSpace ℝ (Fin n)} :
+    Ω ∩ jumpSetVec u = BD.jumpSetL1 Ω u := by
+  ext x
+  simp only [jumpSetVec, mem_inter_iff, mem_ofPred_eq, isJumpVec_iff, BD.jumpSetL1]
+
+/-- On `ℝⁿ`, `n ≥ 1`, the null sets of `μHE[n - 1]` are those of `μH[n - 1]`. -/
+theorem euclideanHausdorffMeasure_eq_zero_iff (hn : 1 ≤ n) (N : Set (EuclideanSpace ℝ (Fin n))) :
+    μHE[n - 1] N = 0 ↔ μH[(n : ℝ) - 1] N = 0 := by
+  rw [euclideanHausdorffMeasure_eq, BV.Euclidean.normalizedHausdorff_eq_zero_iff,
+    finrank_euclideanSpace_fin, Nat.cast_sub hn, Nat.cast_one]
 
 end Showcase

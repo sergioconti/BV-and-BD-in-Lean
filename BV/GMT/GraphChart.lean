@@ -25,7 +25,9 @@ is flat: away from a thin slab around the tangent plane it lies on one side.
 * `IsTransversal`.
 * `shearHomeomorph`, `measurePreserving_shear`: the shear `(y, t) ↦ (y, t + τ y)` of `W × ℝ`.
 * `exists_graphChart`: the chart `Ψ`, measure preserving and bi-Lipschitz.
-* `exists_normal_of_differentiableAt`: flatness at differentiability points.
+* `graphNormal`, `flat_graphNormal`, `exists_normal_of_differentiableAt`: the unit normal and
+  flatness at differentiability points; `inner_graphNormal_pos`: `⟨ν_Γ, ξ⟩ > 0` for transversal `ξ`
+  (`inner_graphNormal_nonneg`: `≥ 0` everywhere).
 * `hausdorffMeasure_lipGraph_not_differentiableAt`: differentiability `ℋ^{n-1}`-a.e. on `Γ`.
 * `volume_ball_inter_slab_le`: the volume of a slab in a ball.
 * `hausdorffMeasure_image_eq_zero_of_volume`: Lipschitz images of null sets of `ℝ^{n-1}`.
@@ -241,44 +243,82 @@ theorem exists_graphChart {e : E} (he : ‖e‖ = 1) {g : E → ℝ} {L : ℝ≥
     have h4 := mul_le_mul_of_nonneg_right (by linarith : 1 ≤ C) (norm_nonneg (x - x'))
     exact max_le (by linarith) (by linarith)
 
+/-- The unit normal `∇h / |∇h|` of `lipGraph e g`, `h = graphHeight e g`, pointing into `{h > 0}`
+(meaningful where `h` is differentiable; there `∇h ≠ 0`). -/
+def graphNormal (e : E) (g : E → ℝ) (x : E) : E :=
+  ‖(InnerProductSpace.toDual ℝ E).symm (fderiv ℝ (graphHeight e g) x)‖⁻¹ •
+    (InnerProductSpace.toDual ℝ E).symm (fderiv ℝ (graphHeight e g) x)
+
+omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
+/-- `h(x + t e) = h(x) + t`. -/
+theorem graphHeight_add_smul {e : E} (he : ‖e‖ = 1) (g : E → ℝ) (x : E) (t : ℝ) :
+    graphHeight e g (x + t • e) = graphHeight e g x + t := by
+  simp only [graphHeight, map_add, map_smul, projOrth_self, smul_zero, add_zero,
+    inner_add_right, real_inner_smul_right, real_inner_self_eq_norm_sq, he]
+  ring
+
+omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
+/-- `∂_e h = 1` where `h` is differentiable. -/
+theorem fderiv_graphHeight_apply_self {e : E} (he : ‖e‖ = 1) {g : E → ℝ} {x₀ : E}
+    (hd : DifferentiableAt ℝ (graphHeight e g) x₀) : fderiv ℝ (graphHeight e g) x₀ e = 1 := by
+  have hl : HasFDerivAt (graphHeight e g) (fderiv ℝ (graphHeight e g) x₀) (x₀ + (0 : ℝ) • e) := by
+    rw [zero_smul, add_zero]
+    exact hd.hasFDerivAt
+  have h1 := hl.comp_hasDerivAt (0 : ℝ) (((hasDerivAt_id (0 : ℝ)).smul_const e).const_add x₀)
+  have h2 : HasDerivAt (fun t : ℝ ↦ graphHeight e g (x₀ + t • e)) 1 0 := by
+    simp only [graphHeight_add_smul he]
+    exact (hasDerivAt_id 0).const_add _
+  rw [one_smul] at h1
+  exact h1.unique h2
+
 omit [MeasurableSpace E] [BorelSpace E] in
-/-- **Flatness** of the graph at a point where the height is differentiable. -/
-theorem exists_normal_of_differentiableAt {e : E} (he : ‖e‖ = 1) {g : E → ℝ} {x₀ : E}
+theorem norm_graphNormal {e : E} (he : ‖e‖ = 1) {g : E → ℝ} {x₀ : E}
+    (hd : DifferentiableAt ℝ (graphHeight e g) x₀) : ‖graphNormal e g x₀‖ = 1 := by
+  set w := (InnerProductSpace.toDual ℝ E).symm (fderiv ℝ (graphHeight e g) x₀)
+  have hw0 : w ≠ 0 := by
+    intro h0
+    have := fderiv_graphHeight_apply_self he hd
+    rw [← (InnerProductSpace.toDual ℝ E).apply_symm_apply (fderiv ℝ (graphHeight e g) x₀)] at this
+    change (InnerProductSpace.toDual ℝ E) w e = 1 at this
+    rw [h0, map_zero] at this
+    norm_num at this
+  rw [graphNormal, norm_smul, norm_inv, norm_norm, inv_mul_cancel₀ (norm_ne_zero_iff.2 hw0)]
+
+omit [MeasurableSpace E] [BorelSpace E] in
+/-- Reversing the orientation of the graph reverses its normal. -/
+theorem graphNormal_neg (e : E) (g : E → ℝ) (x : E) :
+    graphNormal (-e) (fun y ↦ -g y) x = -graphNormal e g x := by
+  rw [graphNormal, graphNormal, graphHeight_neg, fderiv_fun_neg, map_neg, norm_neg, smul_neg]
+
+theorem measurable_graphNormal (e : E) (g : E → ℝ) : Measurable (graphNormal e g) := by
+  have h1 : Measurable fun x ↦ (InnerProductSpace.toDual ℝ E).symm (fderiv ℝ (graphHeight e g) x) :=
+    (InnerProductSpace.toDual ℝ E).symm.continuous.measurable.comp (measurable_fderiv ℝ _)
+  exact (h1.norm.inv).smul h1
+
+omit [MeasurableSpace E] [BorelSpace E] in
+/-- **Flatness** of the graph at a point where the height is differentiable, with the normal
+`graphNormal e g x₀`. -/
+theorem flat_graphNormal {e : E} (he : ‖e‖ = 1) {g : E → ℝ} {x₀ : E}
     (hd : DifferentiableAt ℝ (graphHeight e g) x₀) (hx₀ : graphHeight e g x₀ = 0) :
-    ∃ ν : E, ‖ν‖ = 1 ∧ ∀ η : ℝ, 0 < η → ∀ᶠ r in 𝓝[>] (0 : ℝ), ∀ x ∈ ball x₀ r,
-      (η * r < ⟪x - x₀, ν⟫ → 0 < graphHeight e g x) ∧
-      (⟪x - x₀, ν⟫ < -(η * r) → graphHeight e g x < 0) := by
+    ∀ η : ℝ, 0 < η → ∀ᶠ r in 𝓝[>] (0 : ℝ), ∀ x ∈ ball x₀ r,
+      (η * r < ⟪x - x₀, graphNormal e g x₀⟫ → 0 < graphHeight e g x) ∧
+      (⟪x - x₀, graphNormal e g x₀⟫ < -(η * r) → graphHeight e g x < 0) := by
   set h := graphHeight e g with h_def
   set D := fderiv ℝ h x₀
-  have hline : ∀ t : ℝ, h (x₀ + t • e) = h x₀ + t := by
-    intro t
-    simp only [h_def, graphHeight, map_add, map_smul, projOrth_self, smul_zero, add_zero,
-      inner_add_right, real_inner_smul_right, real_inner_self_eq_norm_sq, he]
-    ring
-  have hDe : D e = 1 := by
-    have hl : HasFDerivAt h D (x₀ + (0 : ℝ) • e) := by
-      rw [zero_smul, add_zero]
-      exact hd.hasFDerivAt
-    have h1 := hl.comp_hasDerivAt (0 : ℝ) (((hasDerivAt_id (0 : ℝ)).smul_const e).const_add x₀)
-    have h2 : HasDerivAt (fun t : ℝ ↦ h (x₀ + t • e)) 1 0 := by
-      simp only [hline]
-      exact (hasDerivAt_id 0).const_add _
-    rw [one_smul] at h1
-    exact h1.unique h2
   set w := (InnerProductSpace.toDual ℝ E).symm D
   have hw : ∀ v, ⟪w, v⟫ = D v := fun v ↦ InnerProductSpace.toDual_symm_apply
   have hw0 : w ≠ 0 := by
     intro h0
     have := hw e
-    rw [h0, inner_zero_left, hDe] at this
+    rw [h0, inner_zero_left, fderiv_graphHeight_apply_self he hd] at this
     norm_num at this
   set a := ‖w‖
   have ha : 0 < a := norm_pos_iff.2 hw0
-  refine ⟨a⁻¹ • w, by rw [norm_smul, norm_inv, norm_norm, inv_mul_cancel₀ ha.ne'],
-    fun η hη ↦ ?_⟩
-  have hDν : ∀ x, D (x - x₀) = a * ⟪x - x₀, a⁻¹ • w⟫ := by
+  have hν : graphNormal e g x₀ = a⁻¹ • w := rfl
+  intro η hη
+  have hDν : ∀ x, D (x - x₀) = a * ⟪x - x₀, graphNormal e g x₀⟫ := by
     intro x
-    rw [real_inner_smul_right, real_inner_comm, hw]
+    rw [hν, real_inner_smul_right, real_inner_comm, hw]
     field_simp
   obtain ⟨δ, hδ, hball⟩ := Metric.eventually_nhds_iff.1
     (hd.hasFDerivAt.isLittleO.def (c := a * η / 2) (by positivity))
@@ -298,6 +338,73 @@ theorem exists_normal_of_differentiableAt {e : E} (he : ‖e‖ = 1) {g : E → 
   · intro hlt
     have := mul_lt_mul_of_pos_left hlt ha
     linarith
+
+omit [MeasurableSpace E] [BorelSpace E] in
+/-- **Flatness** of the graph at a point where the height is differentiable. -/
+theorem exists_normal_of_differentiableAt {e : E} (he : ‖e‖ = 1) {g : E → ℝ} {x₀ : E}
+    (hd : DifferentiableAt ℝ (graphHeight e g) x₀) (hx₀ : graphHeight e g x₀ = 0) :
+    ∃ ν : E, ‖ν‖ = 1 ∧ ∀ η : ℝ, 0 < η → ∀ᶠ r in 𝓝[>] (0 : ℝ), ∀ x ∈ ball x₀ r,
+      (η * r < ⟪x - x₀, ν⟫ → 0 < graphHeight e g x) ∧
+      (⟪x - x₀, ν⟫ < -(η * r) → graphHeight e g x < 0) :=
+  ⟨_, norm_graphNormal he hd, flat_graphNormal he hd hx₀⟩
+
+omit [MeasurableSpace E] [BorelSpace E] in
+theorem norm_graphNormal_le (e : E) (g : E → ℝ) (x : E) : ‖graphNormal e g x‖ ≤ 1 := by
+  rw [graphNormal, norm_smul, norm_inv, norm_norm]
+  exact inv_mul_le_one_of_le₀ le_rfl (norm_nonneg _)
+
+omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
+/-- In the direction `ξ` the height grows at least at rate `κ = ⟨e, ξ⟩ - L ‖ξ'‖`, where
+`ξ' = projOrth e ξ`; `κ > 0` if `ξ` is transversal. -/
+theorem graphHeight_add_smul_sub_ge {e : E} {g : E → ℝ} {L : ℝ≥0} (hg : LipschitzWith L g)
+    (x ξ : E) {t : ℝ} (ht : 0 ≤ t) :
+    (⟪e, ξ⟫ - L * ‖projOrth e ξ‖) * t ≤ graphHeight e g (x + t • ξ) - graphHeight e g x := by
+  have h1 := hg.dist_le_mul (projOrth e (x + t • ξ)) (projOrth e x)
+  rw [Real.dist_eq, dist_eq_norm, ← map_sub, add_sub_cancel_left, map_smul, norm_smul,
+    Real.norm_of_nonneg ht] at h1
+  have h2 := le_abs_self (g (projOrth e (x + t • ξ)) - g (projOrth e x))
+  simp only [graphHeight, inner_add_right, real_inner_smul_right]
+  nlinarith
+
+omit [MeasurableSpace E] [BorelSpace E] in
+/-- **The graph normal is transversal**: `⟨ν_Γ, ξ⟩ > 0` for transversal `ξ`, where the height is
+differentiable. -/
+theorem inner_graphNormal_pos {e : E} {g : E → ℝ} {L : ℝ≥0} (hg : LipschitzWith L g) {ξ : E}
+    (htr : IsTransversal e L ξ) {x : E} (hd : DifferentiableAt ℝ (graphHeight e g) x) :
+    0 < ⟪graphNormal e g x, ξ⟫ := by
+  set D := fderiv ℝ (graphHeight e g) x
+  set w := (InnerProductSpace.toDual ℝ E).symm D
+  have hw : ⟪w, ξ⟫ = D ξ := InnerProductSpace.toDual_symm_apply
+  have hκ : 0 < ⟪e, ξ⟫ - L * ‖projOrth e ξ‖ := sub_pos.2 htr
+  -- `D ξ ≥ κ`
+  have hD : ⟪e, ξ⟫ - L * ‖projOrth e ξ‖ ≤ D ξ := by
+    have hl : HasDerivAt (fun t : ℝ ↦ graphHeight e g (x + t • ξ)) (D ξ) 0 := by
+      have hl : HasFDerivAt (graphHeight e g) D (x + (0 : ℝ) • ξ) := by
+        rw [zero_smul, add_zero]; exact hd.hasFDerivAt
+      have := hl.comp_hasDerivAt (0 : ℝ) (((hasDerivAt_id (0 : ℝ)).smul_const ξ).const_add x)
+      rw [one_smul] at this
+      exact this
+    have hs := hl.tendsto_slope_zero_right
+    refine ge_of_tendsto hs ?_
+    filter_upwards [self_mem_nhdsWithin] with t (ht : 0 < t)
+    rw [zero_add, zero_smul, add_zero, smul_eq_mul, le_inv_mul_iff₀ ht, mul_comm]
+    exact graphHeight_add_smul_sub_ge hg x ξ ht.le
+  have hw0 : 0 < ‖w‖ := by
+    refine norm_pos_iff.2 fun h0 ↦ ?_
+    rw [h0, inner_zero_left] at hw
+    linarith
+  change 0 < ⟪‖w‖⁻¹ • w, ξ⟫
+  rw [real_inner_smul_left, hw]
+  exact mul_pos (inv_pos.2 hw0) (hκ.trans_le hD)
+
+omit [MeasurableSpace E] [BorelSpace E] in
+/-- `⟨ν_Γ, ξ⟩ ≥ 0` everywhere for transversal `ξ` (`ν_Γ = 0` where the height is not
+differentiable). -/
+theorem inner_graphNormal_nonneg {e : E} {g : E → ℝ} {L : ℝ≥0} (hg : LipschitzWith L g) {ξ : E}
+    (htr : IsTransversal e L ξ) (x : E) : 0 ≤ ⟪graphNormal e g x, ξ⟫ := by
+  by_cases hd : DifferentiableAt ℝ (graphHeight e g) x
+  · exact (inner_graphNormal_pos hg htr hd).le
+  · simp [graphNormal, fderiv_zero_of_not_differentiableAt hd]
 
 omit [InnerProductSpace ℝ E] [FiniteDimensional ℝ E] in
 /-- Lipschitz images of null sets of an `m`-dimensional space are `ℋ^m`-null. -/

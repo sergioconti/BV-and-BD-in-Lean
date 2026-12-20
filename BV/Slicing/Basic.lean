@@ -17,6 +17,7 @@ slices of `Ω ⊆ E` and `f : E → ℝ` in direction `v` are `Ω^y = {t | Φ (y
 * `sliceOpens Φ Ω y`, `slice Φ f y`, `sliceDir Φ`.
 * `lintegral_slice`, `integral_slice`: Fubini's theorem.
 * `TestFunction.slice`: slices of test functions.
+* `HasDirDeriv Ω f v μ s`: `D_v f = s μ` in `Ω`; `MemBV.hasDirDeriv`.
 * `divCLM_real`: in one dimension the divergence is the derivative.
 -/
 
@@ -155,6 +156,50 @@ theorem integrable_mul_lineDeriv {f : E → ℝ} (hf : IntegrableOn f Ω) (ψ : 
   · have : fderiv ℝ ψ x = 0 := image_eq_zero_of_notMem_tsupport fun h ↦
       hx (ψ.tsupport_subset (tsupport_fderiv_subset ℝ h))
     simp [this]
+
+/-! ### Functions whose derivative in one direction is a measure -/
+
+/-- `D_v f = s μ` in `Ω`: `f ∈ L¹(Ω)`, the s-finite measure `μ` is concentrated on `Ω`, `s ∈ L¹(μ)`
+is measurable, and `∫ f ∂_v ψ = -∫ ψ s dμ` for all test functions `ψ`. For `f ∈ BV(Ω)` one may take
+`μ = |Df|` and `s = ν_f v` (`MemBV.hasDirDeriv`); for a field of bounded deformation `u`, the
+function `f = u·ξ` satisfies `D_ξ f = ⟨Eu ξ, ξ⟩`. -/
+structure HasDirDeriv (Ω : Opens E) (f : E → ℝ) (v : E) (μ : Measure E) (s : E → ℝ) : Prop where
+  integrableOn : IntegrableOn f Ω
+  compl_null : μ (Ω : Set E)ᶜ = 0
+  sFinite : SFinite μ
+  measurable : Measurable s
+  integrable : Integrable s μ
+  integral_eq : ∀ ψ : 𝓓(Ω, ℝ), ∫ x, f x * lineDeriv ℝ ψ x v = -∫ z, ψ z * s z ∂μ
+
+theorem MemBV.integral_mul_lineDeriv_eq_polarExt {f : E → ℝ} (hf : MemBV Ω f) (ψ : 𝓓(Ω, ℝ))
+    (v : E) : ∫ y, f y * lineDeriv ℝ ψ y v = -∫ z, ψ z * polarExt Ω f z v ∂(varPush Ω f) := by
+  rw [hf.integral_mul_lineDeriv_eq_polar ψ v]
+  unfold varPush
+  rw [measurableEmbedding_val.integral_map]
+  simp only [polarExt_coe]
+
+theorem MemBV.ae_abs_polarExt_le {f : E → ℝ} (hf : MemBV Ω f) (v : E) :
+    ∀ᵐ z ∂(varPush Ω f), |polarExt Ω f z v| ≤ ‖v‖ := by
+  filter_upwards [hf.ae_norm_polarExt] with z hz
+  simpa [hz] using (polarExt Ω f z).le_opNorm v
+
+theorem MemBV.integrable_polarExt_apply {f : E → ℝ} (hf : MemBV Ω f) (v : E) :
+    Integrable (fun z ↦ polarExt Ω f z v) (varPush Ω f) :=
+  Integrable.mono' (integrable_const ‖v‖)
+    (hf.measurable_polarExt.apply_continuousLinearMap v).aestronglyMeasurable
+    (hf.ae_abs_polarExt_le v)
+
+/-- A `BV` function satisfies `D_v f = (ν_f v) |Df|`. -/
+theorem MemBV.hasDirDeriv {f : E → ℝ} (hf : MemBV Ω f) (v : E) :
+    HasDirDeriv Ω f v (varPush Ω f) (fun z ↦ polarExt Ω f z v) :=
+  ⟨hf.1, varPush_compl f, inferInstance, hf.measurable_polarExt.apply_continuousLinearMap v,
+    hf.integrable_polarExt_apply v, fun ψ ↦ hf.integral_mul_lineDeriv_eq_polarExt ψ v⟩
+
+theorem norm_eq_abs_apply_one (L : ℝ →L[ℝ] ℝ) : ‖L‖ = |L 1| := by
+  refine le_antisymm (L.opNorm_le_bound (abs_nonneg _) fun x ↦ ?_) ?_
+  · have h : L x = x * L 1 := by rw [← smul_eq_mul, ← map_smul, smul_eq_mul, mul_one]
+    rw [h, norm_mul, mul_comm, Real.norm_eq_abs (L 1)]
+  · simpa using L.le_opNorm 1
 
 /-- In one dimension the divergence is the derivative. -/
 theorem divCLM_real {U : Opens ℝ} (φ : 𝓓(U, ℝ)) (t : ℝ) : divCLM φ t = deriv φ t := by

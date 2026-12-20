@@ -17,6 +17,10 @@ For `f ∈ BV(Ω)` the density of the absolutely continuous part of `Df^y` is `�
 * `MemBV.exists_null_set_polarExt`: outside of a Lebesgue null set `Df` is `∇f dx`.
 * `MemBV.ae_slice_absolutelyContinuous`: the same for the slices, with the slices of the null set.
 * `MemBV.ae_derivDensity_slice`: `∇(f^y)(t) = ∇f(Φ(y, t)) v`.
+* `HasDirDeriv.ae_slice_absolutelyContinuous`, `HasDirDeriv.ae_derivDensity_slice`: the same if
+  only `D_v f = s μ` is a measure, with `h` the density of its absolutely continuous part.
+* `HasDirDeriv.ae_derivSing_slice_compl`: the singular part of `Df^y` lives on `T^y` if the singular
+  part of `D_v f` lives on `T`.
 -/
 
 open MeasureTheory Distribution TopologicalSpace Set Metric Filter Topology
@@ -74,21 +78,20 @@ theorem MemBV.exists_null_set_polarExt {f : E → ℝ} (hf : MemBV Ω f) :
 
 variable {W : Type*} [NormedAddCommGroup W] [NormedSpace ℝ W] [FiniteDimensional ℝ W]
   [MeasureSpace W] [BorelSpace W] [SigmaFinite (volume : Measure W)] {Φ : (W × ℝ) ≃L[ℝ] E}
-  (hΦ : MeasurePreserving Φ (volume : Measure (W × ℝ)) volume) {f : E → ℝ}
+  (hΦ : MeasurePreserving Φ (volume : Measure (W × ℝ)) volume) {f : E → ℝ} {μ : Measure E}
+  {s : E → ℝ}
 
 include hΦ
 
-/-- Outside of the slices of a null set, `Df^y` has the density `∇f v`. -/
-theorem MemBV.ae_slice_absolutelyContinuous (hf : Measurable f) (hfBV : MemBV Ω f) {N : Set E}
-    (hN : MeasurableSet N) (hNv : ∀ {B : Set E}, MeasurableSet B →
-      ∫ z in B \ N, polarExt Ω f z (sliceDir Φ) ∂(varPush Ω f) =
-        ∫ z in B, derivDensityExt Ω f z (sliceDir Φ)) :
+/-- If `D_v f = s μ` and `s μ = h dx` outside of a set `N`, then outside of the slices of `N`,
+`Df^y` has the density `h` along the slice. -/
+theorem HasDirDeriv.ae_slice_absolutelyContinuous (hf : Measurable f)
+    (hfBV : HasDirDeriv Ω f (sliceDir Φ) μ s) {h : E → ℝ} (hhi : Integrable h) {N : Set E}
+    (hN : MeasurableSet N)
+    (hNv : ∀ {B : Set E}, MeasurableSet B → ∫ z in B \ N, s z ∂μ = ∫ z in B, h z) :
     ∀ᵐ y : W, ∀ {S : Set ℝ}, MeasurableSet S →
       ∫ t in S \ {t | Φ (y, t) ∈ N}, sliceSign Ω Φ f y t ∂(sliceVar Ω Φ f y) =
-        ∫ t in S, derivDensityExt Ω f (Φ (y, t)) (sliceDir Φ) := by
-  set v := sliceDir Φ with hv
-  set h : E → ℝ := fun z ↦ derivDensityExt Ω f z v with hh
-  have hhi : Integrable h := (integrable_derivDensityExt f).apply_continuousLinearMap v
+        ∫ t in S, h (Φ (y, t)) := by
   -- equality for a fixed set `S`
   have key : ∀ {S : Set ℝ}, MeasurableSet S → ∀ᵐ y : W,
       ∫ t in S \ {t | Φ (y, t) ∈ N}, sliceSign Ω Φ f y t ∂(sliceVar Ω Φ f y) =
@@ -169,21 +172,22 @@ theorem MemBV.ae_slice_absolutelyContinuous (hf : Measurable f) (hfBV : MemBV Ω
   rw [← hrestr hS, hext, withDensityᵥ_apply hhy hS]
   rfl
 
-/-- **The absolutely continuous part of the slices**: `∇(f^y)(t) = ∇f(Φ(y, t)) v`. -/
-theorem MemBV.ae_derivDensity_slice (hf : Measurable f) (hfBV : MemBV Ω f) :
-    ∀ᵐ y : W, ∀ᵐ t : ℝ, derivDensityExt (sliceOpens Φ Ω y) (slice Φ f y) t 1 =
-      derivDensityExt Ω f (Φ (y, t)) (sliceDir Φ) := by
-  obtain ⟨N, hN, hN0, hNv⟩ := hfBV.exists_null_set_polarExt
-  filter_upwards [hfBV.ae_slice_absolutelyContinuous hΦ hf hN (hNv _), hfBV.ae_memBV_slice hΦ hf,
-    ae_slice_of_ae hΦ (measure_eq_zero_iff_ae_notMem.1 hN0), ae_integrable_slice hΦ
-      ((integrable_derivDensityExt (Ω := Ω) f).apply_continuousLinearMap (sliceDir Φ))]
+/-- **The absolutely continuous part of the slices**: if `D_v f = s μ` and `s μ = h dx` outside of
+a Lebesgue null set, then `∇(f^y)(t) = h(Φ(y, t))`. -/
+theorem HasDirDeriv.ae_derivDensity_slice (hf : Measurable f)
+    (hfBV : HasDirDeriv Ω f (sliceDir Φ) μ s) {h : E → ℝ} (hhi : Integrable h) {N : Set E}
+    (hN : MeasurableSet N) (hN0 : volume N = 0)
+    (hNv : ∀ {B : Set E}, MeasurableSet B → ∫ z in B \ N, s z ∂μ = ∫ z in B, h z) :
+    ∀ᵐ y : W, ∀ᵐ t : ℝ, derivDensityExt (sliceOpens Φ Ω y) (slice Φ f y) t 1 = h (Φ (y, t)) := by
+  filter_upwards [hfBV.ae_slice_absolutelyContinuous hΦ hf hhi hN hNv, hfBV.ae_memBV_slice hΦ hf,
+    ae_slice_of_ae hΦ (measure_eq_zero_iff_ae_notMem.1 hN0), ae_integrable_slice hΦ hhi]
     with y hy hyBV hyN hyi
   obtain ⟨N', hN', hN0', hNv'⟩ := hyBV.exists_null_set_polarExt
   have hNm := measurableSet_slicePreimage (Φ := Φ) hN y
   have hNy : volume {t | Φ (y, t) ∈ N} = 0 := measure_eq_zero_iff_ae_notMem.2 hyN
   refine ae_eq_of_forall_setIntegral_eq_of_sigmaFinite
     (f := fun t ↦ derivDensityExt (sliceOpens Φ Ω y) (slice Φ f y) t 1)
-    (g := fun t ↦ derivDensityExt Ω f (Φ (y, t)) (sliceDir Φ))
+    (g := fun t ↦ h (Φ (y, t)))
     (fun _ _ _ ↦ ((integrable_derivDensityExt _).apply_continuousLinearMap 1).integrableOn)
     (fun _ _ _ ↦ hyi.integrableOn) fun S hS _ ↦ ?_
   set M : Set ℝ := {t | Φ (y, t) ∈ N} ∪ N' with hM
@@ -200,5 +204,100 @@ theorem MemBV.ae_derivDensity_slice (hf : Measurable f) (hfBV : MemBV Ω f) :
     ext t; simp only [hM, Set.mem_sdiff, mem_union]; tauto
   rw [e1, e2]
   rfl
+
+/-- Outside of the slices of a null set, `Df^y` has the density `∇f v`. -/
+theorem MemBV.ae_slice_absolutelyContinuous (hf : Measurable f) (hfBV : MemBV Ω f) {N : Set E}
+    (hN : MeasurableSet N) (hNv : ∀ {B : Set E}, MeasurableSet B →
+      ∫ z in B \ N, polarExt Ω f z (sliceDir Φ) ∂(varPush Ω f) =
+        ∫ z in B, derivDensityExt Ω f z (sliceDir Φ)) :
+    ∀ᵐ y : W, ∀ {S : Set ℝ}, MeasurableSet S →
+      ∫ t in S \ {t | Φ (y, t) ∈ N}, sliceSign Ω Φ f y t ∂(sliceVar Ω Φ f y) =
+        ∫ t in S, derivDensityExt Ω f (Φ (y, t)) (sliceDir Φ) :=
+  HasDirDeriv.ae_slice_absolutelyContinuous (s := fun z ↦ polarExt Ω f z (sliceDir Φ))
+    (h := fun z ↦ derivDensityExt Ω f z (sliceDir Φ)) hΦ hf (hfBV.hasDirDeriv _)
+    ((integrable_derivDensityExt f).apply_continuousLinearMap _) hN hNv
+
+/-- **The absolutely continuous part of the slices**: `∇(f^y)(t) = ∇f(Φ(y, t)) v`. -/
+theorem MemBV.ae_derivDensity_slice (hf : Measurable f) (hfBV : MemBV Ω f) :
+    ∀ᵐ y : W, ∀ᵐ t : ℝ, derivDensityExt (sliceOpens Φ Ω y) (slice Φ f y) t 1 =
+      derivDensityExt Ω f (Φ (y, t)) (sliceDir Φ) := by
+  obtain ⟨N, hN, hN0, hNv⟩ := hfBV.exists_null_set_polarExt
+  exact HasDirDeriv.ae_derivDensity_slice (s := fun z ↦ polarExt Ω f z (sliceDir Φ))
+    (h := fun z ↦ derivDensityExt Ω f z (sliceDir Φ)) hΦ hf (hfBV.hasDirDeriv _)
+    ((integrable_derivDensityExt f).apply_continuousLinearMap _) hN hN0 (hNv _)
+
+/-- **The singular part of the slices**: if `D_v f = s μ`, `s μ = h dx` outside of the set `N`, and
+`|s| μ` does not charge `N ∖ T` for a Borel set `T`, then for a.e. `y` the singular part of `Df^y`
+is concentrated on the slice `T^y = {t | Φ (y, t) ∈ T}`. -/
+theorem HasDirDeriv.ae_derivSing_slice_compl (hf : Measurable f)
+    (hfBV : HasDirDeriv Ω f (sliceDir Φ) μ s) {h : E → ℝ} (hhi : Integrable h) {N : Set E}
+    (hN : MeasurableSet N)
+    (hNv : ∀ {B : Set E}, MeasurableSet B → ∫ z in B \ N, s z ∂μ = ∫ z in B, h z)
+    {T : Set E} (hT : MeasurableSet T) (hNT : ∫⁻ z in N \ T, ‖s z‖ₑ ∂μ = 0) :
+    ∀ᵐ y : W, (derivSing (sliceOpens Φ Ω y) (slice Φ f y)).variation (V := ℝ →L[ℝ] ℝ)
+      (Subtype.val ⁻¹' {t | Φ (y, t) ∈ T})ᶜ = 0 := by
+  obtain ⟨hm1, h1⟩ := hfBV.lintegral_sliceVar hΦ hf (hN.diff hT)
+  rw [hNT] at h1
+  have hNTy := (lintegral_eq_zero_iff' hm1).1 h1
+  filter_upwards [hNTy, hfBV.ae_slice_absolutelyContinuous hΦ hf hhi hN hNv,
+    hfBV.ae_memBV_slice hΦ hf] with y hy hac hyBV
+  set ν := sliceVar Ω Φ f y with hν
+  have hNy := measurableSet_slicePreimage (Φ := Φ) hN y
+  -- outside of `N^y`, `|Df^y|` does not charge Lebesgue null sets
+  have hZ : ∀ Z : Set ℝ, MeasurableSet Z → volume Z = 0 →
+      ν (Z \ {t | Φ (y, t) ∈ N}) = 0 := by
+    intro Z hZm hZ0
+    have hσm : Measurable (sliceSign Ω Φ f y) :=
+      hyBV.measurable_polarExt.apply_continuousLinearMap 1
+    set P := {t | 0 ≤ sliceSign Ω Φ f y t}
+    have hPm : MeasurableSet P := measurableSet_le measurable_const hσm
+    have e0 : ∀ S ⊆ Z, MeasurableSet S →
+        ∫ t in S \ {t | Φ (y, t) ∈ N}, sliceSign Ω Φ f y t ∂ν = 0 := fun S hSZ hS ↦ by
+      rw [hac hS]; exact setIntegral_measure_zero _ (measure_mono_null hSZ hZ0)
+    have hab := hyBV.ae_abs_sliceSign
+    have e1 : ν ((Z ∩ P) \ {t | Φ (y, t) ∈ N}) = 0 := by
+      have h2 := e0 (Z ∩ P) inter_subset_left (hZm.inter hPm)
+      rw [setIntegral_congr_ae (g := fun _ ↦ (1 : ℝ)) ((hZm.inter hPm).diff hNy) (by
+        filter_upwards [hab] with t ht htm
+        rwa [abs_of_nonneg htm.1.2] at ht), setIntegral_const, smul_eq_mul, mul_one] at h2
+      exact (measureReal_eq_zero_iff (measure_ne_top _ _)).1 h2
+    have e2 : ν ((Z \ P) \ {t | Φ (y, t) ∈ N}) = 0 := by
+      have h2 := e0 (Z \ P) sdiff_subset (hZm.diff hPm)
+      rw [setIntegral_congr_ae (g := fun _ ↦ (-1 : ℝ)) ((hZm.diff hPm).diff hNy) (by
+        filter_upwards [hab] with t ht htm
+        rw [abs_of_neg (not_le.1 htm.1.2)] at ht
+        linarith), setIntegral_const, smul_eq_mul, mul_neg_one, neg_eq_zero] at h2
+      exact (measureReal_eq_zero_iff (measure_ne_top _ _)).1 h2
+    refine measure_mono_null (fun t ht ↦ ?_) (measure_union_null e1 e2)
+    by_cases htP : t ∈ P
+    · exact Or.inl ⟨⟨ht.1, htP⟩, ht.2⟩
+    · exact Or.inr ⟨⟨ht.1, htP⟩, ht.2⟩
+  -- a Lebesgue null set carrying the singular part of the slice
+  obtain ⟨N', hN'm, hN'0, hN's⟩ := exists_null_set_derivSing (Ω := sliceOpens Φ Ω y)
+    (slice Φ f y)
+  have hemb := measurableEmbedding_val (Ω := sliceOpens Φ Ω y)
+  have hZm : MeasurableSet (Subtype.val '' N') := hemb.measurableSet_image.2 hN'm
+  have hZ0 : volume (Subtype.val '' N') = 0 := by rw [← hemb.comap_apply]; exact hN'0
+  have hle : (derivSing (sliceOpens Φ Ω y) (slice Φ f y)).variation (V := ℝ →L[ℝ] ℝ) ≤
+      totalVariation (sliceOpens Φ Ω y) (slice Φ f y) := by
+    rw [totalVariation_eq_add]; exact Measure.le_add_left le_rfl
+  set A := (Subtype.val ⁻¹' {t | Φ (y, t) ∈ T} : Set (sliceOpens Φ Ω y))ᶜ
+  have hTV : totalVariation (sliceOpens Φ Ω y) (slice Φ f y) (A ∩ N') = 0 := by
+    have e : totalVariation (sliceOpens Φ Ω y) (slice Φ f y) (A ∩ N') =
+        ν (Subtype.val '' (A ∩ N')) := by
+      rw [hν, sliceVar, varPush, hemb.map_apply,
+        Subtype.val_injective.preimage_image]
+    rw [e]
+    refine measure_mono_null (fun t ht ↦ ?_)
+      (measure_union_null (hZ _ hZm hZ0) hy)
+    obtain ⟨z, ⟨hzA, hzN⟩, rfl⟩ := ht
+    by_cases hzN' : Φ (y, (z : ℝ)) ∈ N
+    · exact Or.inr ⟨hzN', hzA⟩
+    · exact Or.inl ⟨⟨z, hzN, rfl⟩, hzN'⟩
+  refine measure_mono_null (t := (A ∩ N') ∪ N'ᶜ) (fun z hz ↦ ?_)
+    (measure_union_null (le_antisymm ((hle _).trans hTV.le) bot_le) hN's)
+  by_cases hzN : z ∈ N'
+  · exact Or.inl ⟨hz, hzN⟩
+  · exact Or.inr hzN
 
 end BV

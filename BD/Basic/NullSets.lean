@@ -3,7 +3,7 @@ Copyright (c) 2026 Sergio Conti. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sergio Conti
 -/
-import BD.Operations
+import BD.Basic.Operations
 import BV.Slicing.Direction
 
 /-!

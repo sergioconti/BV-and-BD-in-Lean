@@ -12,7 +12,7 @@ import Showcase.Glossary.Trace
 # Glossary: the notions used in `BV/Main.lean`, in plain Mathlib terms
 
 `BV/Main.lean` states the headline theorems of the library on `ℝⁿ = EuclideanSpace ℝ (Fin n)`,
-using about 45 notions defined in the library. The glossary characterizes each of them by a theorem
+using about 50 notions defined in the library. The glossary characterizes each of them by a theorem
 whose statement uses only Mathlib and notions explained earlier in the glossary, so that a reader
 can go from `Showcase/Statements.lean` (six results in plain Mathlib) through the glossary to
 `BV/Main.lean` without opening the development files. Objects that are chosen (measures given by
@@ -34,7 +34,7 @@ Read in this order:
    `totalVariationVec` (`|Du|`), `varPushVec`, `polarExtVec`, `approxDiscSetVec`, `jumpSetVec`,
    `upperTrace`, `lowerTrace`, `jumpNormal` (`u⁺`, `u⁻`, `ν_u`), `vapLim` (`ũ`).
 4. `Showcase/Glossary/Trace.lean`: `IsLipschitzDomain`, `traceOn`, the boundary and inner normal of
-   a Lipschitz domain, `lineSlice`.
+   a Lipschitz domain, `graphHeight`, `lipGraph`, `graphNormal`, `IsTransversal`, `lineSlice`.
 
 Inside `namespace Showcase.Glossary` the plain definitions of `Showcase/Statements.lean` shadow
 library names, so library notions are written with the prefix `BV.` where needed

@@ -22,6 +22,7 @@ import BV.GMT.Isodiametric
 import BV.GMT.HausdorffUpper
 import BV.GMT.HausdorffNormalization
 import BV.GMT.HausdorffDensity
+import BV.GMT.HausdorffDensityUpper
 import BV.GMT.HausdorffDensityVitali
 import BV.GMT.CoveringComparison
 import BV.GMT.Rectifiable
@@ -29,6 +30,8 @@ import BV.GMT.ApproxLimit
 import BV.GMT.Unrectifiable
 import BV.GMT.GraphRectifiable
 import BV.GMT.GraphChart
+import BV.GMT.GraphMeasure
+import BV.GMT.GraphDifferentiation
 import BV.GMT.BesicovitchFederer.Cone
 import BV.GMT.BesicovitchFederer.Hyperplane
 import BV.GMT.BesicovitchFederer.Directions
@@ -144,6 +147,7 @@ import BV.Slicing.Basic
 import BV.Slicing.Majorant
 import BV.Slicing
 import BV.Slicing.Density
+import BV.Slicing.Atoms
 import BV.Slicing.Converse
 import BV.Slicing.Direction
 import BV.SBV.Parts
@@ -155,6 +159,7 @@ import BV.Trace.LipschitzGraph
 import BV.Trace.LipschitzDomain
 import BV.Trace.Boundary
 import BV.Trace.OneSided
+import BV.Trace.Subgraph
 import BV.Trace
 import BV.Trace.Reflection
 import BV.Trace.Extension

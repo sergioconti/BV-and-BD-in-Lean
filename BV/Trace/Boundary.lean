@@ -18,6 +18,7 @@ import BV.Trace.LipschitzDomain
   `IsLipschitzDomain.not_hasDensity_zero`, `IsLipschitzDomain.not_hasDensity_one`.
 * `IsLipschitzDomain.hausdorff_frontier_diff_reducedBoundary`: `μH[n-1](∂Ω ∖ ∂*Ω) = 0`.
 * `IsLipschitzDomain.hausdorff_frontier_lt_top`: `μH[n-1](∂Ω) < ∞` for bounded `Ω`.
+* `mem_frontier_of_hasDensity_half`, `reducedBoundary_subset_frontier'`: `∂*A ⊆ ∂A` for open `A`.
 -/
 
 open MeasureTheory Distribution TopologicalSpace Set Metric Filter Topology
@@ -218,31 +219,42 @@ theorem IsLipschitzDomain.not_hasDensity_one [Nontrivial E] (hΩ : IsLipschitzDo
   simpa using h1.compl Ω.isOpen.measurableSet
 
 
+/-- A point of density `1/2` of an open set lies on its boundary. -/
+theorem mem_frontier_of_hasDensity_half [Nontrivial E] {A : Set E} (hA : IsOpen A) {x : E}
+    (h : HasDensity (1 / 2) A x) : x ∈ frontier A := by
+  rw [hA.frontier_eq]
+  refine ⟨by_contra fun hcl ↦ not_hasDensity_zero_of_half h ?_, fun hxA ↦
+    not_hasDensity_one_of_half h ?_⟩
+  · refine tendsto_const_nhds.congr' ?_
+    obtain ⟨R, hR, hRs⟩ := Metric.isOpen_iff.1 isClosed_closure.isOpen_compl x hcl
+    filter_upwards [mem_nhdsWithin_of_mem_nhds (Iio_mem_nhds hR)] with r hr
+    have : A ∩ ball x r = ∅ := eq_empty_iff_forall_notMem.2 fun y hy ↦
+      hRs (ball_subset_ball (le_of_lt hr) hy.2) (subset_closure hy.1)
+    rw [volRatio, this, measure_empty, ENNReal.toReal_zero, zero_div]
+  · refine tendsto_const_nhds.congr' ?_
+    obtain ⟨R, hR, hRs⟩ := Metric.isOpen_iff.1 hA x hxA
+    filter_upwards [mem_nhdsWithin_of_mem_nhds (Iio_mem_nhds hR), self_mem_nhdsWithin] with r hr h0
+    have : A ∩ ball x r = ball x r :=
+      inter_eq_right.2 ((ball_subset_ball (le_of_lt hr)).trans hRs)
+    rw [volRatio, this, div_self (volume_ball_toReal_pos x h0).ne']
+
+/-- The reduced boundary of an open set is contained in the topological boundary. -/
+theorem reducedBoundary_subset_frontier' {Ω' : Opens E} {A : Set E} (hA : IsOpen A) {p : ℝ≥0}
+    (hp : NNReal.HolderConjugate (Module.finrank ℝ E) p)
+    (hf : MemBV Ω' (A.indicator fun _ ↦ (1 : ℝ))) :
+    reducedBoundary Ω' (A.indicator fun _ ↦ (1 : ℝ)) ⊆ frontier A := fun _ hx ↦ by
+  have : Nontrivial E := by
+    rw [← Module.finrank_pos_iff (R := ℝ)]; exact_mod_cast hp.pos
+  exact mem_frontier_of_hasDensity_half hA
+    (hasDensity_half_of_mem_reducedBoundary hA.measurableSet hf hx hp)
+
 /-- The reduced boundary of an open set is contained in the topological boundary. -/
 theorem reducedBoundary_subset_frontier {p : ℝ≥0}
     (hp : NNReal.HolderConjugate (Module.finrank ℝ E) p)
     (hf : MemBV (⊤ : Opens E) ((Ω : Set E).indicator fun _ ↦ (1 : ℝ))) :
     reducedBoundary (⊤ : Opens E) ((Ω : Set E).indicator fun _ ↦ (1 : ℝ)) ⊆
-      frontier (Ω : Set E) := by
-  have hnt : Nontrivial E := by
-    rw [← Module.finrank_pos_iff (R := ℝ)]; exact_mod_cast hp.pos
-  intro x hx
-  have h := hasDensity_half_of_mem_reducedBoundary Ω.isOpen.measurableSet hf hx hp
-  rw [Ω.isOpen.frontier_eq]
-  refine ⟨by_contra fun hcl ↦ not_hasDensity_zero_of_half h ?_, fun hxΩ ↦
-    not_hasDensity_one_of_half h ?_⟩
-  · refine tendsto_const_nhds.congr' ?_
-    obtain ⟨R, hR, hRs⟩ := Metric.isOpen_iff.1 isClosed_closure.isOpen_compl x hcl
-    filter_upwards [mem_nhdsWithin_of_mem_nhds (Iio_mem_nhds hR)] with r hr
-    have : (Ω : Set E) ∩ ball x r = ∅ := eq_empty_iff_forall_notMem.2 fun y hy ↦
-      hRs (ball_subset_ball (le_of_lt hr) hy.2) (subset_closure hy.1)
-    rw [volRatio, this, measure_empty, ENNReal.toReal_zero, zero_div]
-  · refine tendsto_const_nhds.congr' ?_
-    obtain ⟨R, hR, hRs⟩ := Metric.isOpen_iff.1 Ω.isOpen x hxΩ
-    filter_upwards [mem_nhdsWithin_of_mem_nhds (Iio_mem_nhds hR), self_mem_nhdsWithin] with r hr h0
-    have : (Ω : Set E) ∩ ball x r = ball x r :=
-      inter_eq_right.2 ((ball_subset_ball (le_of_lt hr)).trans hRs)
-    rw [volRatio, this, div_self (volume_ball_toReal_pos x h0).ne']
+      frontier (Ω : Set E) :=
+  reducedBoundary_subset_frontier' Ω.isOpen hp hf
 
 variable (hΩ : IsLipschitzDomain Ω) (hb : Bornology.IsBounded (Ω : Set E)) {p : ℝ≥0}
   (hp : NNReal.HolderConjugate (Module.finrank ℝ E) p)

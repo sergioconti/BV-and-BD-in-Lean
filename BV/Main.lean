@@ -21,6 +21,7 @@ import BV.Slicing.Converse
 import BV.Slicing.Density
 import BV.Slicing.Direction
 import BV.Trace.Extension
+import BV.Trace.Subgraph
 import BV.Chain.Decomposition
 import BV.Chain.Vector
 import BV.SBV
@@ -65,6 +66,8 @@ All in the namespace `BV.Euclidean`, grouped as in the file:
   `varPushVec_restrict_jump`, `chainRule_vec`.
 * Traces and extension on Lipschitz domains: `ae_hasTrace`, `exists_lintegral_trace_le`,
   `gaussGreen_trace`, `varPush_indicator`, `exists_extension`.
+* The region above a Lipschitz graph: `gaussGreen_subgraph`, `exists_graphChart_map`
+  (area formula in a chart).
 * Slicing: `ae_memBV_slice`, `lineDerivMeasure_eq_integral_slice`, `lintegral_varPush_slice`,
   `ae_derivDensity_slice`, `memBV_of_slices`.
 * `SBV`: `sbv_compactness`.
@@ -454,6 +457,46 @@ theorem exists_extension (hn : 2 ≤ n) :
   exact h4
 
 end Trace
+
+/-! ### The region above a Lipschitz graph -/
+
+section Subgraph
+
+variable {e : EuclideanSpace ℝ (Fin n)} {g : EuclideanSpace ℝ (Fin n) → ℝ} {L : ℝ≥0}
+
+/-- **Gauss–Green formula for the region above a Lipschitz graph** `Γ = lipGraph e g`:
+`∫_{h > 0} ∂_v ψ = - ∫_Γ ψ ⟨ν_Γ, v⟩ d𝓗^{n-1}` for smooth `ψ` with compact support, with
+`h = graphHeight e g` and the unit normal `ν_Γ = graphNormal e g` pointing into `{h > 0}`. -/
+theorem gaussGreen_subgraph (hn : 2 ≤ n) (he : ‖e‖ = 1) (hg : LipschitzWith L g) {ψ : ℝⁿ → ℝ}
+    (hψ : ContDiff ℝ (⊤ : ℕ∞) ψ) (hψc : HasCompactSupport ψ) (v : ℝⁿ) :
+    ∫ y in {x | 0 < graphHeight e g x}, lineDeriv ℝ ψ y v =
+      -∫ y in lipGraph e g, ψ y * inner ℝ (graphNormal e g y) v ∂𝓗[n - 1] := by
+  rw [BV.gaussGreen_subgraph (holderConjugate hn) he hg hψ hψc v, setIntegral_normalizedHausdorff,
+    smul_eq_mul]
+
+/-- **Area formula for a Lipschitz graph in a chart**: for a transversal unit vector `ξ` there is a
+measure preserving homeomorphism `Ψ : ℝ^{n-1} × ℝ → ℝⁿ` moving along `ξ` in the second variable,
+with `Ψ(y, t)` above the graph iff `t > 0`, such that the image of Lebesgue measure under
+`y ↦ Ψ(y, 0)` is `⟨ν_Γ, ξ⟩ 𝓗^{n-1} ⌞ Γ`. -/
+theorem exists_graphChart_map (hn : 2 ≤ n) (he : ‖e‖ = 1) (hg : LipschitzWith L g) {ξ : ℝⁿ}
+    (hξ : ‖ξ‖ = 1) (htr : IsTransversal e L ξ) :
+    ∃ Ψ : EuclideanSpace ℝ (Fin (n - 1)) × ℝ ≃ₜ ℝⁿ, MeasurePreserving Ψ ∧
+      (∀ y t s, Ψ (y, t) + s • ξ = Ψ (y, t + s)) ∧
+      (∀ q, 0 < graphHeight e g (Ψ q) ↔ 0 < q.2) ∧
+      volume.map (fun y ↦ Ψ (y, 0)) = ((𝓗[n - 1] : Measure ℝⁿ).restrict (lipGraph e g)).withDensity
+        fun x ↦ ENNReal.ofReal (inner ℝ (graphNormal e g x) ξ) := by
+  obtain ⟨J, hJ⟩ := exists_isometry_orthogonal (v := ξ) hξ (m := n - 1) (by simp; omega)
+  obtain ⟨Ψ, -, -, hmp, hadd, hsign, -⟩ := exists_graphChart he hg hξ htr J hJ
+    (by simp only [finrank_euclideanSpace_fin]; omega)
+  refine ⟨Ψ, hmp, hadd, fun q ↦ (hsign q).1, ?_⟩
+  rw [map_graphChart (holderConjugate hn) he hg hξ htr Ψ hmp hadd fun q ↦ (hsign q).1,
+    normalizedHausdorff_eq_smul, Measure.restrict_smul, withDensity_smul_measure,
+    ← withDensity_smul' _ _ ENNReal.ofReal_ne_top]
+  congr 1
+  funext x
+  rw [Pi.smul_apply, smul_eq_mul, ← ENNReal.ofReal_mul gaussGreenConst_pos'.le]
+
+end Subgraph
 
 /-! ### Slicing -/
 

@@ -39,6 +39,7 @@
 \setlength{\cftsubsecindent}{1.5em}
 \setlength{\cftsubsecnumwidth}{4.2em} % BV.2.12
 \usetikzlibrary{positioning,arrows.meta}
+\newcommand{\sub}{\hspace{1.2em}}
 
 \usepackage[backend=biber,style=alphabetic,sorting=anyt,
   maxbibnames=99,giveninits=true,isbn=false,url=false,doi=false]{biblatex}
@@ -98,7 +99,7 @@ Universit\"at Bonn,\\
 \tt{sergio.conti@uni-bonn.de}
 }
 
-\date{19 December 2026}
+\date{20 December 2026}
 
 \sloppy
 \emergencystretch=3em
@@ -126,10 +127,10 @@ differentiability, sets of finite perimeter and the coarea formula, De Giorgi's 
 the Gauss--Green formula and Federer's theorem, the Federer--Vol'pert theorem and the jump part of
 $Df$, Vol'pert's chain rule (scalar and vector-valued), traces and extension on Lipschitz domains,
 slicing, the Besicovitch--Federer projection theorem in codimension one, and Ambrosio's compactness
-theorem in $SBV$. The library \texttt{BD} develops functions of bounded deformation on $\R^n$ up to
-the Korn--Poincar\'e inequality, lower semicontinuity, null sets of $|Eu|$, traces on flat boundaries
-and the fact that $\mathcal H^{n-1}$-almost every point of positive upper density of $|Eu|$ is a jump point
-(Part~\ref{part:bd}). All results are formally proved, with no \texttt{sorry}.
+theorem in $SBV$. The library \texttt{BD} develops functions of bounded deformation on $\R^n$: the
+Korn--Poincar\'e inequality, lower semicontinuity, null sets of $|Eu|$, traces on Lipschitz graphs, the
+rectifiability of the jump set and the jump formula, the decomposition of $Eu$ into absolutely continuous,
+jump and Cantor parts, the spaces $SBD$ and $SBD^p$, and slicing (Part~\ref{part:bd}). All results are formally proved, with no \texttt{sorry}.
 
 The repository contains three Lean libraries:
 \begin{center}
@@ -138,26 +139,27 @@ The repository contains three Lean libraries:
 \toprule
 \normalfont Directory & Contents \\
 \midrule
-BV/ & the library \texttt{BV} (root file \texttt{BV.lean}, about 150 files): functions of bounded
+BV/ & the library \texttt{BV} (root file \texttt{BV.lean}, about 160 files): functions of bounded
   variation, sets of finite perimeter and the geometric measure theory they need
   (Part~\ref{part:bv}) \\
 \midrule
-BD/ & the library \texttt{BD} (root file \texttt{BD.lean}, 18 files): functions of bounded
+BD/ & the library \texttt{BD} (root file \texttt{BD.lean}, 30 files): functions of bounded
   deformation; it builds on \texttt{BV} (Part~\ref{part:bd}) \\
 \midrule
-Showcase/ & six main results of \texttt{BV} stated in plain Mathlib, with their proofs from
-  \texttt{BV}, and a glossary characterizing in plain Mathlib the notions in the statements of
+Showcase/ & seven main results of \texttt{BV} and \texttt{BD} stated in plain Mathlib, with their
+  proofs from the libraries, and a glossary characterizing in plain Mathlib the notions in the statements of
   \texttt{BV/Main.lean} (Section~\ref{sec:showcase}) \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 \paragraph{Reading this document.} The document has one part for each library. The sections of Part~\ref{part:bv} follow the directory
-structure of \texttt{BV} (Section~\ref{sec:organization}); its last section restates the main theorems
-of \texttt{BV} for $\R^n$ with Lebesgue measure, as collected in \texttt{BV/Main.lean}. Statements are
+structure of \texttt{BV} (Section~\ref{sec:organization}), those of Part~\ref{part:bd} the directory structure of \texttt{BD}
+(Section~\ref{sec:bd-setting}); the last section of each part restates the main theorems
+of the library (for \texttt{BV} on $\R^n$ with Lebesgue measure), as collected in \texttt{BV/Main.lean} and \texttt{BD/Main.lean}. Statements are
 numbered within subsections (Theorem~BV.7.3.2 is in Section~BV.7.3), and within sections where there
 are no subsections. Lean names are given in \lean{this font}; they live in the
-namespace \lean{BV} (in \lean{BD} for Part~\ref{part:bd}). Each subsection (in Part~\ref{part:bd}: each section)
+namespace \lean{BV} (in \lean{BD} for Part~\ref{part:bd}). Each subsection, and each section without subsections,
 starts with the files it summarizes.
 
 \part{Functions of bounded variation: the library \texttt{BV}}\label{part:bv}
@@ -190,7 +192,7 @@ measure on it is regular.
 %=====================================================================
 \subsection{Organization of the library}\label{sec:organization}
 
-The library \texttt{BV} (root file \texttt{BV.lean}) consists of about 150 files, grouped in
+The library \texttt{BV} (root file \texttt{BV.lean}) consists of about 160 files, grouped in
 subdirectories of \texttt{BV/} by mathematical content. Directories are layered: files only import
 files in the same directory or in lower layers (Figure~\ref{fig:layers}).
 
@@ -198,36 +200,37 @@ files in the same directory or in lower layers (Figure~\ref{fig:layers}).
 \small
 \begin{tabular}{@{}>{\ttfamily}l p{0.68\textwidth}@{}}
 \toprule
-\normalfont Directory & Contents \\
+\normalfont Directory / file & Contents \\
 \midrule
-ForMathlib & general results without $BV$ content: Jordan decomposition and Riesz representation of
+\normalfont\texttt{BV/} & functions of bounded variation (layers in Figure~\ref{fig:layers}): \\
+\sub ForMathlib & general results without $BV$ content: Jordan decomposition and Riesz representation of
   order-bounded functionals, Hahn--Banach through a linear map, approximation of finite measures,
   dyadic averages, Lipschitz change of variables, ball geometry (Section~\ref{sec:tools}) \\
-GMT & geometric measure theory without $BV$: approximate limits, isodiametric inequality and
+\sub GMT & geometric measure theory without $BV$: approximate limits, isodiametric inequality and
   normalization of Hausdorff measure, density and covering theorems, rectifiable sets, the
   Besicovitch--Federer projection theorem (Section~\ref{sec:bf}) \\
-Basic & weak derivatives, the total variation $V(f,\Omega)$, $BV(\Omega)$, the derivative measure
+\sub Basic & weak derivatives, the total variation $V(f,\Omega)$, $BV(\Omega)$, the derivative measure
   $Df$, $|Df|(\Omega)=V(f,\Omega)$ (Section~\ref{sec:basic}) \\
-Approx & mollification, strict approximation (Section~\ref{sec:approx}) \\
-Space & the Banach space $BV(\Omega)$, compactness (Section~\ref{sec:approx}) \\
-Decomposition & Lebesgue and polar decomposition of $Df$, Cantor and jump parts, $SBV$, $W^{1,1}$
+\sub Approx & mollification, strict approximation (Section~\ref{sec:approx}) \\
+\sub Space & the Banach space $BV(\Omega)$, compactness (Section~\ref{sec:approx}) \\
+\sub Decomposition & Lebesgue and polar decomposition of $Df$, Cantor and jump parts, $SBV$, $W^{1,1}$
   (Section~\ref{sec:decomp}) \\
-Inequalities & Poincar\'e, Sobolev and Sobolev--Poincar\'e inequalities, Lipschitz maps,
+\sub Inequalities & Poincar\'e, Sobolev and Sobolev--Poincar\'e inequalities, Lipschitz maps,
   approximate differentiability (Section~\ref{sec:ineq}) \\
-Perimeter & sets of finite perimeter, relative isoperimetric inequality, coarea formulas
+\sub Perimeter & sets of finite perimeter, relative isoperimetric inequality, coarea formulas
   (Section~\ref{sec:perimeter}) \\
-DeGiorgi & reduced boundary, density bounds, blow-up (\texttt{BlowUp/}), rectifiability, the structure
+\sub DeGiorgi & reduced boundary, density bounds, blow-up (\texttt{BlowUp/}), rectifiability, the structure
   theorem (\texttt{Structure/}), Gauss--Green, Federer (Section~\ref{sec:degiorgi}) \\
-Fine & fine properties of bounded scalar functions: the Federer--Vol'pert theorem, the jump part of $Df$
+\sub Fine & fine properties of bounded scalar functions: the Federer--Vol'pert theorem, the jump part of $Df$
   (Section~\ref{sec:fine}) \\
-Vector & vector-valued $BV$: componentwise theory, jump set, polar decomposition
+\sub Vector & vector-valued $BV$: componentwise theory, jump set, polar decomposition
   (Section~\ref{sec:vector}) \\
-Chain & composition with Lipschitz functions, Vol'pert's chain rule (scalar and vector-valued), the
+\sub Chain & composition with Lipschitz functions, Vol'pert's chain rule (scalar and vector-valued), the
   Federer--Vol'pert theorem for unbounded functions (Sections~\ref{sec:chain} and~\ref{sec:vector}) \\
-Slicing & one-dimensional slices: disintegration of $D_vf$, characterization of $BV$ (Section~\ref{sec:slicing}) \\
-SBV & Ambrosio's closure and compactness theorems in $SBV$ (Section~\ref{sec:sbv}) \\
-Trace & Lipschitz domains, traces, Gauss--Green for $f\in BV(\Omega)$, extension operators (Section~\ref{sec:trace}) \\
-\texttt{Main.lean} & the main theorems on $\R^n$ (Section~\ref{sec:main}) \\
+\sub Slicing & one-dimensional slices: disintegration of $D_vf$, characterization of $BV$ (Section~\ref{sec:slicing}) \\
+\sub SBV & Ambrosio's closure and compactness theorems in $SBV$ (Section~\ref{sec:sbv}) \\
+\sub Trace & Lipschitz domains, traces, Gauss--Green for $f\in BV(\Omega)$, extension operators (Section~\ref{sec:trace}) \\
+\sub Main.lean & the main theorems on $\R^n$ (Section~\ref{sec:main}) \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -272,10 +275,7 @@ Trace & Lipschitz domains, traces, Gauss--Green for $f\in BV(\Omega)$, extension
 \draw[dep] (dg) -- (sl);
 \end{tikzpicture}
 \caption{Layers of the library \texttt{BV}; an arrow $X\to Y$ means that files in $Y$ import files in
-$X$ (arrows implied by transitivity are omitted). The library \texttt{BD} (not shown) builds on part
-of \texttt{BV}: it imports files from \texttt{Basic}, \texttt{GMT} and \texttt{Slicing} (and through
-them from \texttt{ForMathlib}, \texttt{Decomposition} and \texttt{DeGiorgi}), but nothing from
-\texttt{Fine}, \texttt{Vector}, \texttt{Chain}, \texttt{Trace} or \texttt{SBV}.}
+$X$ (arrows implied by transitivity are omitted). For the library \texttt{BD} see Figure~\ref{fig:bd-layers}.}
 \label{fig:layers}
 \end{figure}
 
@@ -419,6 +419,14 @@ Let $\mu,\nu,\mu',\nu'$ be finite measures on $\Omega$ with
 $\int\varphi\,d\mu-\int\varphi\,d\nu=\int\varphi\,d\mu'-\int\varphi\,d\nu'$ for all
 $\varphi\in\D(\Omega,\R)$. Then $\mu+\nu'=\mu'+\nu$.
 \end{theorem}
+
+\begin{theorem}[\lean{Measure.ext\_of\_integral\_contDiff\_eq}]
+Locally finite measures on $E$ with $\int\varphi\,d\mu=\int\varphi\,d\nu$ for all smooth $\varphi$ with compact support
+are equal.
+\end{theorem}
+\noindent\emph{Proof idea.} Both are regular, so it suffices to compare integrals of $G\in\Cc(E,\R)$. Approximate $G$
+uniformly by $\chi h$ with $h$ smooth and a fixed cutoff $\chi=1$ on $\operatorname{supp}G$, supported in a compact $K$;
+the error is at most $\varepsilon(\mu(K)+\nu(K))$.
 
 %=====================================================================
 \subsection{Approximation lemmas for finite measures}
@@ -1883,6 +1891,47 @@ For $f\in BV(\Omega)$, $\psi\in\Cc^\infty(E)$ and $v\in E$,
 The trace is linear (\lean{IsLipschitzDomain.trace\_add}, \lean{IsLipschitzDomain.trace\_smul}; a.e.\ on $\partial\Omega$), and it is the limit of
 $f$ from inside where that exists (\lean{IsLipschitzDomain.trace\_eq\_of\_tendsto}).
 
+\subsection{The region above a Lipschitz graph}
+\leanfile{BV/Trace/Subgraph.lean}
+
+Let $|e|=1$, $g$ Lipschitz, $\Gamma=$ \lean{lipGraph e g}, $h=$ \lean{graphHeight e g}, $U=\{h>0\}$ and $\nu_\Gamma=$
+\lean{graphNormal e g} (Section~\ref{sec:lipgraph}). $U$ is a Lipschitz domain
+(\lean{isLipschitzDomain\_epigraph}) with $\partial U=\Gamma$ (\lean{frontier\_epigraph\_graphHeight}), but unbounded.
+
+\begin{theorem}[\lean{memBV\_indicator\_epigraph}, \lean{reducedBoundary\_epigraph\_subset}, \lean{hausdorffMeasure\_lipGraph\_diff\_reducedBoundary}, \lean{reducedNormal\_epigraph}]
+For every bounded open $\Omega'$: $1_U\in BV(\Omega')$, $\partial^*U\subseteq\Gamma\cap\Omega'$,
+$\mu H[n-1]((\Gamma\cap\Omega')\setminus\partial^*U)=0$, and the reduced normal of $U$ is $\langle\nu_\Gamma,\cdot\rangle$ at every
+point of $\partial^*U$ where $h$ is differentiable, so $\mu H[n-1]$-a.e.\ on $\Gamma\cap\Omega'$.
+\end{theorem}
+\begin{proof}[Idea]
+$\psi 1_U\in BV(E)$ for a smooth bump $\psi=1$ on $\Omega'$ (\lean{exists\_variation\_indicator\_epigraph\_le}). Points of density
+$\frac12$ of an open set lie on its boundary (\lean{mem\_frontier\_of\_hasDensity\_half}); at points of $\Gamma$, $U$ has neither
+density $0$ nor $1$, so Federer's theorem applies. At a differentiability point, flatness gives an approximate jump of $1_U$
+from $1$ to $0$ with normal $\nu_\Gamma$ (\lean{isApproxJump\_indicator\_of\_flat}), and the jump triple is unique.
+\end{proof}
+
+\begin{theorem}[Gauss--Green for a subgraph; \lean{gaussGreen\_epigraph}, \lean{gaussGreen\_subgraph}]
+For $\psi\in\Cc^\infty(E)$ and $v\in E$,
+\[
+  \int_U\partial_v\psi\,dx=-c\int_\Gamma\psi\,\langle\nu_\Gamma,v\rangle\,d\mu H[n-1],
+\]
+that is, $D1_U=c\,\nu_\Gamma\,\mu H[n-1]\llcorner\Gamma$, with $c$ the constant of the structure theorem
+($c\,\mu H[n-1]=\mathcal H^{n-1}$ on $\R^n$).
+\end{theorem}
+
+\begin{theorem}[Area formula in a chart; \lean{integral\_graphChart}, \lean{map\_graphChart}]
+Let $\xi$ be a transversal unit vector and $\Psi\colon W\times\R\to E$ a measure preserving homeomorphism with
+$\Psi(y,t)+s\xi=\Psi(y,t+s)$ and $h(\Psi(y,t))>0\iff t>0$ (as in \lean{exists\_graphChart}). Then
+\[
+  (y\mapsto\Psi(y,0))_\#\,dy=c\,\langle\nu_\Gamma,\xi\rangle\,\mu H[n-1]\llcorner\Gamma .
+\]
+\end{theorem}
+\begin{proof}[Idea]
+Compute $\int_U\partial_\xi\varphi$ in the chart: by Fubini and the fundamental theorem of calculus on the half lines
+$t\mapsto\Psi(y,t)$, $t>0$, it equals $-\int_W\varphi(\Psi(y,0))\,dy$. Compare with Gauss--Green and use
+\lean{Measure.ext\_of\_integral\_contDiff\_eq}; $\langle\nu_\Gamma,\xi\rangle>0$ a.e.\ on $\Gamma$.
+\end{proof}
+
 \subsection{Extension operators}
 \leanfiles{BV/Inequalities/BiLipschitz.lean, BV/Trace/Reflection.lean, BV/Trace/Extension.lean}
 
@@ -1925,10 +1974,16 @@ Let $f\in BV(\Omega)$. For a.e.\ $y\in W$, $f^y\in BV(\Omega^y)$ and $Df^y=\oper
 \]
 In particular $\int_WV(f^y,\Omega^y)\,dy=|D_vf|(\Omega)$ (\lean{MemBV.lintegral\_variation\_slice}).
 \end{theorem}
+The proof uses only that the derivative in direction $v$ is a measure: $f\in L^1(\Omega)$ and
+$\int f\,\partial_v\psi=-\int\psi s\,d\mu$ for all test functions, with an s-finite measure $\mu$ concentrated on $\Omega$ and a measurable
+$s\in L^1(\mu)$ (\lean{HasDirDeriv Ω f v μ s}; for $f\in BV(\Omega)$, $\mu=|Df|$ and $s=\langle\nu_f,v\rangle$, \lean{MemBV.hasDirDeriv}).
+The theorem holds in this generality, with $D_vf=s\mu$ and $|D_vf|=|s|\mu$ (\lean{HasDirDeriv.ae\_memBV\_slice},
+\lean{HasDirDeriv.integral\_slice\_deriv}, \lean{HasDirDeriv.lintegral\_sliceVar}, \lean{HasDirDeriv.ae\_sliceSign\_eq},
+\lean{HasDirDeriv.lintegral\_variation\_slice}); it is applied to fields of bounded deformation in Section~\ref{sec:bd-slicing}.
 \begin{proof}[Idea]
 Let $g_k=\rho_k\star f$ with $\sum_k\|g_k-f\|_{L^1}<\infty$. Since $\partial_vg_k=\rho_k\star D_vf$, $\int_{K_k}|\partial_vg_k|\le|D_vf|(\Omega)$ for compact sets
 $K_k\uparrow\Omega$. For a.e.\ $y$, $g_k^y\to f^y$ in $L^1$, so $V(f^y,\Omega^y)\le G(y)=\liminf_k\int_{K_k^y}|(g_k^y)'|$, and by Fatou
-$\int G\le|D_vf|(\Omega)$ (\lean{MemBV.exists\_majorant\_variation\_slice}). The formula for $D_vf$ holds with a test function in place of $B$ by Fubini's theorem;
+$\int G\le|D_vf|(\Omega)$ (\lean{HasDirDeriv.exists\_majorant\_variation\_slice}). The formula for $D_vf$ holds with a test function in place of $B$ by Fubini's theorem;
 by dominated convergence (with the majorant $G$) and Dynkin's lemma it holds for Borel sets. Finally let $s=\operatorname{sign}\langle\nu_f,v\rangle$. Then
 \[
   |D_vf|(\Omega)=\int_W\int s^y\,dDf^y\,dy\le\int_W|Df^y|(\Omega^y)\,dy\le\int_WG\,dy\le|D_vf|(\Omega),
@@ -1947,6 +2002,24 @@ For a.e.\ $y$ and a.e.\ $t$, $\nabla f^y(t)=\langle\nabla f(\Phi(y,t)),v\rangle$
 Let $N$ be a null set on which $D^sf$ is concentrated. The formula for $D_vf(B\setminus N)$ with $B=\Phi(A\times S)$ gives
 $Df^y(S\setminus N^y)=\int_S\langle\nabla f(\Phi(y,t)),v\rangle\,dt$ for a.e.\ $y$, first for countably many intervals $S$.
 \end{proof}
+Only \lean{HasDirDeriv} is used: if $D_vf=s\mu$ and $s\mu\llcorner(E\setminus N)=h\,dx$ for a Lebesgue null set $N$ and $h\in L^1$, then
+$\nabla f^y(t)=h(\Phi(y,t))$ for a.e.\ $y$ and a.e.\ $t$ (\lean{HasDirDeriv.ae\_slice\_absolutelyContinuous},
+\lean{HasDirDeriv.ae\_derivDensity\_slice}). If moreover $|s|\mu(N\setminus T)=0$ for a Borel set $T$, then for a.e.\ $y$ the singular
+part $D^sf^y$ is concentrated on $T^y=\{t:\Phi(y,t)\in T\}$ (\lean{HasDirDeriv.ae\_derivSing\_slice\_compl}): outside $N^y$, $|Df^y|$ does not charge
+Lebesgue null sets (test the identity above with the sets where $\operatorname{sign}Df^y=\pm1$), and $\int_W|Df^y|((N\setminus T)^y)\,dy=|s|\mu(N\setminus T)=0$.
+
+%=====================================================================
+\subsection{Atoms in one dimension}
+\leanfile{BV/Slicing/Atoms.lean}
+
+\begin{lemma}[\lean{MemBV.totalVariation\_singleton\_eq\_zero}, \lean{MemBV.isSBV\_of\_countable}]
+Let $\Omega\subseteq\R$ be open and $f\in BV(\Omega)$. If $f$ has an approximate limit at $x$, then $|Df|(\{x\})=0$. Consequently, if $D^sf$ is
+concentrated on a countable set, then $f\in SBV(\Omega)$.
+\end{lemma}
+\begin{proof}[Idea]
+Test with $\varphi_r(t)=\psi((t-x)/r)$ for a bump $\psi$ with $\psi(0)=1$: $|\int f\varphi_r'|=|\int(f-a)\varphi_r'|\le2\|\psi'\|_\infty\fint_{B_r(x)}|f-a|\to0$,
+while $\int\varphi_r\,dDf\to Df(\{x\})=\nu_f(x)|Df|(\{x\})$ with $|\nu_f(x)|=1$. (The fine theory of Section~\ref{sec:fine} assumes $n\ge2$.)
+\end{proof}
 
 %=====================================================================
 \subsection{Characterization of \texorpdfstring{$BV$}{BV} by slices}
@@ -1955,6 +2028,8 @@ $Df^y(S\setminus N^y)=\int_S\langle\nabla f(\Phi(y,t)),v\rangle\,dt$ for a.e.\ $
 \begin{theorem}[\lean{memBV\_of\_slices}]
 Let $f\in L^1(\Omega)$ and suppose that for each vector $v$ of a basis of $E$, $\int_WV(f^y,\Omega^y)\,dy<\infty$. Then $f\in BV(\Omega)$.
 \end{theorem}
+The key estimate is $|\int f\,\partial_v\psi|\le r\int_WV(f^y,\Omega^y)\,dy$ for test functions with $|\psi|\le r$
+(\lean{abs\_integral\_mul\_lineDeriv\_le\_of\_slices}).
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Purely unrectifiable sets: the Besicovitch--Federer projection theorem}\label{sec:bf}
@@ -1975,8 +2050,8 @@ A measurable set of finite $\mu H[d]$ measure contains a $\sigma$-compact set of
 (\lean{exists\_isSigmaCompact\_subset}). For $m=n-1$ it suffices to test with Lipschitz images of $\R^{n-1}$
 (\lean{isPurelyUnrectifiable\_iff\_lipschitz}).
 
-\subsection{Lipschitz graphs}
-\leanfiles{BV/GMT/GraphRectifiable.lean, BV/GMT/GraphChart.lean}
+\subsection{Lipschitz graphs}\label{sec:lipgraph}
+\leanfiles{BV/GMT/GraphRectifiable.lean, BV/GMT/GraphChart.lean, BV/GMT/GraphMeasure.lean, BV/GMT/GraphDifferentiation.lean, BV/GMT/HausdorffDensityUpper.lean}
 
 For $|e|=1$ and $g$ Lipschitz, $\Gamma=\{x:\langle e,x\rangle=g(P_ex)\}$ (\lean{lipGraph}); $h=\langle e,\cdot\rangle-g\circ P_e$
 is the height above $\Gamma$ (\lean{graphHeight}). $S$ is graph rectifiable (\lean{IsGraphRectifiable}) if it is
@@ -1990,8 +2065,46 @@ $y+\R\xi$ meets $\Gamma$ once, at a Lipschitz height $\tau(y)$, and $\Psi(y,t)=J
 measure preserving homeomorphism $\R^{n-1}\times\R\to E$ with $\Psi(\R^{n-1}\times\{0\})=\Gamma$ and
 $\operatorname{sign}h(\Psi(y,t))=\operatorname{sign}t$ (\lean{exists\_graphChart}). By Rademacher's theorem $h$ is
 differentiable at $\mathcal H^{n-1}$-a.e.\ point of $\Gamma$ (\lean{hausdorffMeasure\_lipGraph\_not\_differentiableAt}),
-and there $\Gamma$ is flat: in $B(x_0,r)$ it lies in the slab $|\langle x-x_0,\nu\rangle|\le\eta r$ for small $r$
-(\lean{exists\_normal\_of\_differentiableAt}).
+and there $\Gamma$ is flat: in $B(x_0,r)$ it lies in the slab $|\langle x-x_0,\nu_\Gamma\rangle|\le\eta r$ for small $r$, with
+$\{h>0\}$ above and $\{h<0\}$ below it (\lean{flat\_graphNormal}, \lean{exists\_normal\_of\_differentiableAt}), where
+$\nu_\Gamma=\nabla h/|\nabla h|$ (\lean{graphNormal}) is the unit normal pointing into $\{h>0\}$. For transversal $\xi$,
+$\langle\nu_\Gamma,\xi\rangle>0$ (\lean{inner\_graphNormal\_pos}), since $h$ grows at least at rate
+$\langle e,\xi\rangle-L|P_e\xi|$ along $\xi$.
+
+\begin{lemma}[\lean{hausdorffMeasure\_lipGraph\_inter\_ball\_le}, \lean{le\_hausdorffMeasure\_lipGraph\_inter\_ball}]
+Let $|e|=1$, $g$ $L$-Lipschitz, $\Gamma=$ \lean{lipGraph e g} and $m+1=\dim E$. Then, with Mathlib's unnormalized
+$\mathcal H^m$, $\mathcal H^m(\Gamma\cap B_r(x))\le(1+L)^m\,2^m r^m$ for every ball, and
+$\mathcal H^m(\Gamma\cap B_r(x))\ge2^m\,(r/(1+L))^m$ if $x\in\Gamma$.
+\end{lemma}
+\begin{proof}[Idea]
+$F(y)=P_ey+g(P_ey)\,e$ (\lean{graphLift}) is $(1+L)$-Lipschitz and fixes $\Gamma$, so $\Gamma\cap B_r(x)\subseteq F(e^\perp\cap B_r(P_ex))$;
+$P_e$ is $1$-Lipschitz and $P_e(\Gamma\cap B_r(x))\supseteq e^\perp\cap B_{r/(1+L)}(P_ex)$ for $x\in\Gamma$. A ball of radius $\rho$ in a
+hyperplane has measure $2^m\rho^m$ (\lean{hausdorffMeasure\_ball\_inter\_orthogonal}, next subsection).
+\end{proof}
+In particular $\mathcal H^m\llcorner\Gamma$ is finite on compact sets (\lean{isFiniteMeasureOnCompacts\_restrict\_lipGraph}).
+
+\begin{proposition}[\lean{ae\_tendsto\_measure\_ball\_lipGraph\_of\_isOpen}, \lean{ae\_tendsto\_lintegral\_lipGraph\_of\_isOpen}]
+Let $\Gamma$ be as in the lemma and $U$ open. At $\mathcal H^m$-a.e.\ $x\in\Gamma\cap U$:
+$\rho(B_r(x))/r^m\to0$ for every measure $\rho$ that is finite on compact subsets of $U$ with $\rho(\Gamma\cap U)=0$,
+and $r^{-m}\int_{\Gamma\cap B_r(x)}|f-f(x)|\,d\mathcal H^m\to0$ for every $f$ that is $\mathcal H^m$-integrable on $\Gamma\cap K$
+for all compact $K\subseteq U$.
+\end{proposition}
+\begin{proof}[Idea]
+For $U=E$ (\lean{ae\_tendsto\_measure\_ball\_lipGraph}, \lean{ae\_tendsto\_lintegral\_lipGraph}): Besicovitch's differentiation
+theorem for the locally finite measure $\mu=\mathcal H^m\llcorner\Gamma$ gives $\rho(\bar B_r(x))/\mu(\bar B_r(x))\to d\rho/d\mu=0$
+($\rho\perp\mu$) and the Lebesgue point property with respect to $\mu$ (Mathlib's \lean{Besicovitch.ae\_tendsto\_rnDeriv},
+\lean{VitaliFamily.ae\_tendsto\_lintegral\_eNorm\_sub\_div}); by the lemma, $0<\mu(\bar B_r(x))\le C r^m$ for $x\in\Gamma$
+(\lean{tendsto\_div\_pow\_of\_tendsto\_div\_lipGraph}). In general, apply this to $\rho\llcorner B$ and $1_Bf$ for countably many
+balls $B$ with $\bar B\subseteq U$ that cover $U$ (\lean{exists\_countable\_balls\_subset}).
+\end{proof}
+
+The companion of the lower density bound of Section~\ref{sec:bf-three} holds for any measure $\nu$ on a metric space and
+$k\ge1$, with no measurability of $S$: if $\limsup_{r\downarrow0}\nu(B_r(x))/r^k\le\varepsilon<\infty$ for all $x\in S$ and
+$\mu H[k](S)<\infty$, then $\nu(S)\le2^k\varepsilon\,\mu H[k](S)$ (\lean{measure\_le\_hausdorffMeasure\_of\_limsup\_le}; with
+$\limsup<\varepsilon$ the finiteness is not needed, \lean{measure\_le\_hausdorffMeasure\_of\_limsup\_lt}). The proof compares
+$\nu\llcorner S$ with the covers in the definition of $\mu H[k]$ (\lean{measure\_le\_hausdorffMeasure\_of\_ball\_le}, uniform radius,
+then a monotone union over the radius). Hence a measure with zero $k$-density on a set that is $\sigma$-finite for $\mu H[k]$
+vanishes there (\lean{measure\_eq\_zero\_of\_density\_zero}).
 
 \subsection{Cones and cone densities}
 \leanfiles{BV/GMT/BesicovitchFederer/Cone.lean, BV/GMT/BesicovitchFederer/Hyperplane.lean}
@@ -2021,6 +2134,8 @@ Let $A$ be purely graph unrectifiable with $\mathcal H^m(A)<\infty$, $v\ne0$, $\
   $\mathcal H^m(P_v\{a\in A:\Theta^*_\delta(A,a,v)=\infty\})=0$ (here $A$ is arbitrary with $\mathcal H^m(A)<\infty$).
 \item (\lean{hausdorffMeasure\_projOrth\_infinite\_fibre}) $\mathcal H^m(P_v\{a\in A: A\cap P_v^{-1}(P_va)\text{ is infinite}\})=0$.
 \end{enumerate}
+In particular, for a unit vector $v$ and an isometry $J\colon\R^m\to v^\perp$, the slice $\{t:Jy+tv\in A\}$ is finite for a.e.\ $y\in\R^m$
+(\lean{ae\_finite\_slice}).
 \end{lemma}
 \begin{proof}[Proof idea]
 (1) For each $x$ take the farthest point $x^*$ of $A$ in a cone at $x$; $A$ near $x$ lies in two cones of
@@ -2225,6 +2340,8 @@ $\int_{\partial\Omega}|\tr f|\,d\mathcal H^{n-1}\le C\|f\|_{BV(\Omega)}$ & \lean
 $\int_\Omega f\partial_v\psi=-\int_\Omega\psi\,dD_vf-\int_{\partial\Omega}\psi\,\tr f\,\langle\nu_\Omega,v\rangle\,d\mathcal H^{n-1}$ & \lean{gaussGreen\_trace} \\
 $|D(f1_\Omega)|=|Df|+|\tr f|\,\mathcal H^{n-1}\llcorner\partial\Omega$ & \lean{varPush\_indicator} \\
 extension $T\colon BV(\Omega)\to BV(\R^n)$ with $|DTf|(\partial\Omega)=0$ & \lean{exists\_extension} \\
+$\int_{\{h>0\}}\partial_v\psi=-\int_\Gamma\psi\,\langle\nu_\Gamma,v\rangle\,d\mathcal H^{n-1}$ above a Lipschitz graph $\Gamma$ & \lean{gaussGreen\_subgraph} \\
+area formula in a chart: $(y\mapsto\Psi(y,0))_\#\,dy=\langle\nu_\Gamma,\xi\rangle\,\mathcal H^{n-1}\llcorner\Gamma$ & \lean{exists\_graphChart\_map} \\
 $f^y\in BV(\Omega^y)$ for a.e.\ $y$, where $f^y(t)=f(Jy+tv)$ & \lean{ae\_memBV\_slice} \\
 $D_vf(B)=\int Df^y(B^y)\,dy$ & \lean{lineDerivMeasure\_eq\_integral\_slice} \\
 $|D_vf|(B)=\int|Df^y|(B^y)\,dy$ & \lean{lintegral\_varPush\_slice} \\
@@ -2239,8 +2356,8 @@ $f_k\in SBV$, $|f_k|\le M$, $\int|\nabla f_k|^q+\mathcal H^{n-1}(S_{f_k})\le C$ 
 \leanfiles{Showcase.lean, Showcase/Statements.lean, Showcase/Bridge.lean, Showcase/Proofs.lean,
 Showcase/Proofs/*.lean, Showcase/Glossary.lean, Showcase/Glossary/*.lean}
 
-The separate library \texttt{Showcase} makes six of the main results checkable without reading the
-library. \texttt{Showcase/Statements.lean} imports only Mathlib; on $\R^n$ it defines from scratch
+The separate library \texttt{Showcase} makes seven of the main results checkable without reading the
+libraries. \texttt{Showcase/Statements.lean} imports only Mathlib; on $\R^n$ it defines from scratch
 the divergence, test fields ($C^\infty$, compact support in $\Omega$), the total variation
 \lean{totalVariation}, \lean{IsBV}, \lean{perimeter}, the points of density $\frac12$
 (\lean{densityHalf}, with the ratio $|E\cap B_r(x)|/|B_r(x)|$ in $[0,\infty]$), the approximate
@@ -2256,16 +2373,25 @@ H^{n-1}(S_f\setminus J_f)=0$, $|Df|=\theta\,\mathcal H^{n-1}$ on $S_f$ with $\th
 jump point), \lean{BesicovitchFedererStatement} (purely unrectifiable: null intersection with every
 Lipschitz image of $\R^{n-1}$) and \lean{RelativeIsoperimetricStatement}.
 
+For \texttt{BD} it defines test functions, $a\odot b$ (\lean{symProd}), the representation $Eu=\sigma\mu$ with a finite measure $\mu$
+vanishing outside $\Omega$ and $|\sigma|=1$ (\lean{IsStrainMeasure}; matrices are elements of \lean{EuclideanSpace ℝ (Fin n × Fin n)},
+with the Frobenius norm), jump points of vector fields (\lean{IsJumpVec}, with $r^{-n}\int_{B^\pm_r(x)}|u-a|\to0$) and the points of
+positive upper $(n-1)$-density of a measure (\lean{upperDensitySet}). \lean{BDJumpSetStatement} states, for $u\in L^1(\Omega)$ with
+$Eu=\sigma\mu$: $J_u\subseteq\Theta_u$ and $\mathcal H^{n-1}(\Theta_u\setminus J_u)=0$, rectifiability of $\Theta_u$, $\mu(N)=0$ if
+$\mathcal H^{n-1}(N)=0$, and $\mu(B)=\int_B|\theta|\,d\mathcal H^{n-1}$, $\int_B\sigma\,d\mu=\int_B\theta\,d\mathcal H^{n-1}$ for Borel
+$B\subseteq\Theta_u$, with $\theta=(a-b)\odot\nu$ at every jump point (Section~\ref{sec:bd-jumpformula}).
+
 \texttt{Showcase/Bridge.lean} identifies the plain definitions with those of the library
 (\lean{totalVariation\_eq\_variation}, \lean{isBV\_iff}, \lean{perimeter\_eq},
-\lean{exists\_isDerivMeasure}) and proves \lean{euclideanHausdorffMeasure\_eq}:
+\lean{exists\_isDerivMeasure}; for \texttt{BD}: \lean{IsStrainMeasure.isStrain}, \lean{upperDensitySet\_eq},
+\lean{isJumpVec\_iff}, \lean{inter\_jumpSetVec\_eq}) and proves \lean{euclideanHausdorffMeasure\_eq}:
 $\lean{μHE[d]}=\mathcal H^d=(\omega_d/2^d)\,\mu H[d]$ on every metric space, by comparing the
 factors on the unit ball of $\R^d$ (\lean{normalizedHausdorff\_eq\_volume}).
-\texttt{Showcase/Proofs/*.lean} derive the statements from \texttt{BV/Main.lean};
+\texttt{Showcase/Proofs/*.lean} derive the statements from \texttt{BV/Main.lean} and \texttt{BD/Main.lean};
 \texttt{Showcase/Proofs.lean} prints their axioms.
 
-\paragraph{Glossary.} \texttt{Showcase/Glossary.lean} imports four files
-(\texttt{Showcase/Glossary/\{Derivative,Fine,Vector,Trace\}.lean}) which characterize, in plain Mathlib terms, every notion of the library occurring
+\paragraph{Glossary.} \texttt{Showcase/Glossary.lean} imports four files in \texttt{Showcase/Glossary/}
+(\texttt{Derivative}, \texttt{Fine}, \texttt{Vector}, \texttt{Trace}) which characterize, in plain Mathlib terms, every notion of the library occurring
 in a statement of \texttt{BV/Main.lean}: each entry uses only Mathlib and earlier entries, and chosen
 objects come with their defining properties and a uniqueness statement (e.g.\
 \lean{eq\_totalVariation\_iff}: $|Df|$ is the only finite measure with $|Df|(U)=V(f,U)$ for open
@@ -2304,9 +2430,70 @@ projection onto $e^\perp$ (\lean{BV.projOrth}). We write $\langle M\xi,\xi\rangl
 \paragraph{Namespace.} All declarations of \texttt{BD} live in the namespace \lean{BD}; below, the prefix
 \lean{BD.} is omitted, while names from \texttt{BV} keep their prefix \lean{BV.}
 
+\paragraph{Organization.} The files are grouped in subdirectories of \texttt{BD/}, and the sections of this part follow them.
+Directories are layered: files only import files in the same directory or in lower layers (Figure~\ref{fig:bd-layers}).
+\begin{center}
+\small
+\begin{tabular}{@{}>{\ttfamily}l p{0.68\textwidth}@{}}
+\toprule
+\normalfont Directory / file & Contents \\
+\midrule
+\normalfont\texttt{BD/} & functions of bounded deformation (layers in Figure~\ref{fig:bd-layers}): \\
+\sub Defs.lean, Basic & definitions; uniqueness of $Eu$, operations, null sets, duality and lower semicontinuity, Lipschitz test
+  functions, two-valued fields (Section~\ref{sec:bd-basic}) \\
+\sub KornPoincare & the Korn--Poincar\'e inequality on balls (Section~\ref{sec:bd-korn}) \\
+\sub Trace & one-sided traces in flat coordinates and on Lipschitz graphs (Section~\ref{sec:bd-trace}) \\
+\sub Jump & points of positive density, the jump set, the jump formula, flatness, ball averages
+  (Section~\ref{sec:bd-jumpset}) \\
+\sub Decomposition.lean & $Eu=e(u)\,dx+E^ju+E^cu$ (Section~\ref{sec:bd-decomposition}) \\
+\sub SBD & $SBD$ and $SBD^p$ (Section~\ref{sec:bd-sbd}) \\
+\sub Slicing & the slicing theorem, fine properties of slices, characterization by slices
+  (Section~\ref{sec:bd-slicing}) \\
+\sub Main.lean & the main results (Section~\ref{sec:bd-main}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, font=\ttfamily\small, inner sep=3pt},
+  dep/.style={-{Stealth[length=2mm]}}]
+\node[box] (d) at (0,0) {Defs};
+\node[box] (b) at (1.8,0) {Basic};
+\node[box] (k) at (4.2,0.6) {KornPoincare};
+\node[box] (t) at (4.2,-0.6) {Trace};
+\node[box] (j) at (6.6,0) {Jump};
+\node[box] (dc) at (9.3,0) {Decomposition};
+\node[box] (s) at (11.9,0.6) {SBD};
+\node[box] (sl) at (11.9,-0.6) {Slicing};
+\node[box] (m) at (13.9,0) {Main};
+\node[box, dashed] (bv) at (0,1.2) {BV};
+\draw[dep] (d) -- (b);
+\draw[dep, dashed] (bv) -- (b);
+\draw[dep] (b) -- (k);
+\draw[dep] (b) -- (t);
+\draw[dep] (k) -- (j);
+\draw[dep] (t) -- (j);
+\draw[dep] (j) -- (dc);
+\draw[dep] (dc) -- (s);
+\draw[dep] (dc) -- (sl);
+\draw[dep] (s) -- (m);
+\draw[dep] (sl) -- (m);
+\end{tikzpicture}
+\caption{Layers of the library \texttt{BD}; an arrow $X\to Y$ means that files in $Y$ import files in $X$ (arrows implied
+by transitivity are omitted). \texttt{Decomposition.lean} and \texttt{Main.lean} are files, the other boxes directories of
+\texttt{BD/}. The dashed arrow stands for the imports from \texttt{BV}: files in \texttt{BD/Basic} import files from
+\texttt{Basic}, \texttt{GMT}, \texttt{DeGiorgi}, \texttt{Slicing} and \texttt{Trace} (and through them from all directories of
+\texttt{BV} except \texttt{SBV}), and later layers import further files of \texttt{GMT} and \texttt{Slicing}.}
+\label{fig:bd-layers}
+\end{figure}
+
 %=====================================================================
-\section{Definitions and basic properties}
-\leanfiles{BD/Defs.lean, BD/Basic.lean}
+\section{Basic theory}\label{sec:bd-basic}
+
+\subsection{Definitions and basic properties}
+\leanfiles{BD/Defs.lean, BD/Basic/Basic.lean}
 
 \begin{definition}[\lean{pderiv}, \lean{symGrad}, \lean{IsStrain}, \lean{strainMeasure}, \lean{InBDloc}, \lean{InBD}, \lean{IsRigid}]
 Let $\Omega\subseteq\R^n$ and $u\colon\R^n\to\R^n$. For a differentiable field $v$, $e(v)=(Dv+Dv^T)/2$, with entries
@@ -2373,9 +2560,13 @@ $D_\lambda(u)$ decreases in $\lambda$ and $D(u)=\bigcup_kD_{1/k}(u)$. If $u$ is 
 points of $\Omega$ where $u$ has no limit in mean, and it contains \lean{approxDiscSetMeas Ω u}.
 \end{lemma}
 
-%=====================================================================
-\section{Operations}
-\leanfile{BD/Operations.lean}
+\begin{lemma}[\lean{InBDloc.jumpSetL1\_subset}, \lean{InBDloc.approxDiscSetMeas\_subset\_discontinuitySet}, \lean{exists\_countable\_balls}]
+For $u\in BD_{\mathrm{loc}}(\Omega)$, which need not be measurable outside $\Omega$, the two inclusions above hold
+(replace $u$ by $1_\Omega u$). An open set is a countable union of balls whose closures it contains.
+\end{lemma}
+
+\subsection{Operations}
+\leanfile{BD/Basic/Operations.lean}
 
 \begin{theorem}[\lean{InBDloc.restrict}, \lean{InBD.restrict}, \lean{inBDloc\_of\_contDiff}, \lean{IsRigid.inBDloc}]
 Let $\Omega'\subseteq\Omega$ be open.
@@ -2400,6 +2591,11 @@ Let $\Omega$ be open and $u,v\in BD_{\mathrm{loc}}(\Omega)$. Then $u\pm v\in BD_
 $|E(u\pm v)|\le|Eu|+|Ev|$, and $|E(-v)|=|Ev|$.
 \end{theorem}
 
+\begin{lemma}[\lean{InBDloc.inBD\_ball}, \lean{InBDloc.densitySet\_inter\_subset}]
+If $u\in BD_{\mathrm{loc}}(\Omega)$ and $\overline{B_r(z)}\subseteq\Omega$, then $u\in BD(B_r(z))$. The set $\Theta_u$
+(Section~\ref{sec:bd-jump}) is local: $\Theta_u\cap B\subseteq\Theta_{u|B}$ for open $B\subseteq\Omega$.
+\end{lemma}
+
 \begin{theorem}[\lean{InBDloc.cutoff}]
 Let $\Omega$ be open, $u\in BD_{\mathrm{loc}}(\Omega)$ and $\eta\in C_c^\infty(\R^n)$ with $\operatorname{supp}\eta\subseteq\Omega$. Then
 $\eta u\in BD(\R^n)$ and for every measurable $A$
@@ -2412,9 +2608,8 @@ $E(\eta u)=\eta\,Eu+\nabla\eta\odot u$ with $a\odot b=(a\otimes b+b\otimes a)/2$
 $|a\odot b|\le|a|\,|b|$ (\lean{norm\_symProd\_le}); apply \lean{exists\_isStrain\_of\_add}.
 \end{proof}
 
-%=====================================================================
-\section{Null sets, duality and lower semicontinuity}
-\leanfiles{BD/NullSets.lean, BD/Semicontinuity.lean}
+\subsection{Null sets, duality and lower semicontinuity}
+\leanfiles{BD/Basic/NullSets.lean, BD/Basic/Semicontinuity.lean}
 
 \begin{lemma}[\lean{IsStrain.integral\_direction}, \lean{IsStrain.symm}]
 Let \lean{IsStrain Ω u m σ} with $u\in L^1_{\mathrm{loc}}(\Omega)$. For every $\xi\in\R^n$ and $\varphi\in C_c^\infty$ with
@@ -2478,8 +2673,62 @@ $(Eu_k)_{ij}(\varphi)\to(Ev)_{ij}(\varphi)$, which gives the bound of \lean{exis
 $C=\liminf_k|Eu_k|(\R^n)$; then use the duality formula for $|Ev|(U\cap\Omega)$.
 \end{proof}
 
+\subsection{Null projections}
+\leanfile{BD/Basic/Projection.lean}
+
+\begin{theorem}[\lean{InBDloc.strainMeasure\_eq\_zero\_of\_projection}, {\cite[Remark~3.3]{ACD1997}}]
+Let $n\ge2$, $\Omega$ open, $u\in BD_{\mathrm{loc}}(\Omega)$, $P\subseteq\R^n$ measurable and $D\subseteq\R^n$ dense. If
+$\mathcal H^{n-1}(P_\xi(P))=0$ for all $\xi\in D$, then $|Eu|(P)=0$.
+\end{theorem}
+\begin{proof}[Idea]
+As for null sets: for compact $K\subseteq P$ the cylinder $K+\R\xi$ is Lebesgue null
+(\lean{exists\_cylinder\_of\_projection}), so $\langle\sigma\xi,\xi\rangle=0$ $|Eu|$-a.e.\ on $K$
+(\lean{IsStrain.quad\_eq\_zero\_of\_cylinder}, \lean{IsStrain.quad\_eq\_zero\_of\_projection}) for $\xi$ in a countable dense
+subset of $D$, hence for all $\xi$ by continuity. A symmetric matrix whose quadratic form vanishes on a nonempty open set is
+zero (\lean{quad\_eq\_zero\_of\_isOpen}), but $|\sigma|=1$.
+\end{proof}
+
+\subsection{Lipschitz test functions}
+\leanfile{BD/Basic/LipschitzTest.lean}
+
+In the flattening charts of Section~\ref{sec:bd-directional} $Eu$ becomes a derivative in flat coordinates; since the charts are only
+Lipschitz, $Eu$ has to be tested with Lipschitz functions.
+
+\begin{theorem}[\lean{IsStrain.integral\_direction\_lipschitz}, \lean{fderiv\_normed\_convolution\_lipschitz}]\label{thm:bd-lipschitz-test}
+Let $\Omega$ be open, \lean{IsStrain Ω u m σ}, $u\in L^1_{\mathrm{loc}}(\Omega)$, $\xi\in\R^n$, and $\varphi$ Lipschitz with compact
+support in $\Omega$. Then
+\[
+  \int\langle u,\xi\rangle\,\partial_\xi\varphi\,dx=-\int\varphi\,\langle\sigma\xi,\xi\rangle\,dm ,
+\]
+where $\partial_\xi\varphi$ is the line derivative (\lean{lineDeriv ℝ φ x ξ}, defined a.e.\ by Rademacher's theorem).
+\end{theorem}
+\begin{proof}[Idea]
+Mollify $\varphi$. For Lipschitz $\varphi$, $\partial_\xi(\rho\star\varphi)=\rho\star\partial_\xi\varphi$ by dominated convergence of the
+difference quotients, and $(\partial_\xi\varphi)\star\rho_\varepsilon\to\partial_\xi\varphi$ a.e.
+\end{proof}
+
+\subsection{Two-valued fields}\label{sec:bd-twovalued}
+\leanfile{BD/Basic/TwoValued.lean}
+
+Let $|e|=1$, $g$ Lipschitz, $\Gamma=$ \lean{BV.lipGraph e g}, $\nu_\Gamma=$ \lean{BV.graphNormal e g} the unit normal pointing into
+the region $U^+=\{h>0\}$ above $\Gamma$, and $U^-=\{h\le0\}$. For $a,b\in\R^n$ let $w=a$ on $U^+$, $w=b$ on $U^-$
+(\lean{twoValued}).
+
+\begin{theorem}[\lean{integral\_twoValued}, \lean{isStrain\_twoValued}, \lean{inBDloc\_twoValued}]
+Let $n\ge2$. Then $w\in BD_{\mathrm{loc}}(\R^n)$ and
+\[
+  Ew=(a-b)\odot\nu_\Gamma\;\mathcal H^{n-1}\llcorner\Gamma ,\qquad |Ew|=|(a-b)\odot\nu_\Gamma|\,\mathcal H^{n-1}\llcorner\Gamma ,
+\]
+with the normalized $\mathcal H^{n-1}$ (\lean{graphMeasure} $=c\,\mu H[n-1]\llcorner\Gamma$, \lean{graphMeasure\_eq}).
+\end{theorem}
+\begin{proof}[Idea]
+$w=b+(a-b)1_{U^+}$; $\int\partial_j\varphi=0$ (\lean{integral\_pderiv\_eq\_zero}), and $\int_{U^+}\partial_j\varphi$ is given by the
+Gauss--Green formula for the region above a Lipschitz graph (\lean{BV.gaussGreen\_subgraph}). The measure is locally finite on $\Gamma$
+(\lean{BV.isFiniteMeasureOnCompacts\_restrict\_lipGraph}), so \lean{isStrain\_withDensity} applies.
+\end{proof}
+
 %=====================================================================
-\section{The Korn--Poincar\'e inequality}
+\section{The Korn--Poincar\'e inequality}\label{sec:bd-korn}
 \leanfiles{BD/KornPoincare/Chord.lean, BD/KornPoincare/Rigid.lean, BD/KornPoincare.lean}
 
 \begin{theorem}[\lean{korn\_poincare}]
@@ -2527,42 +2776,12 @@ second differences are the entries of $M+M^T$; so $M$ may be replaced by its ske
 \end{proof}
 
 %=====================================================================
-\section{Densities and projections}
-\leanfiles{BD/Density.lean, BD/Projection.lean}
+\section{Traces}\label{sec:bd-trace}
 
-\begin{definition}[\lean{densitySetEps}, \lean{densitySet\_eq\_iUnion}]
-For $\varepsilon\in[0,\infty]$, $\Theta^\varepsilon_u=\{x\in\Omega:\limsup_{r\downarrow0}|Eu|(B_r(x))/r^{n-1}>\varepsilon\}$. Then
-$\Theta_u=\bigcup_k\Theta^{1/(k+1)}_u$.
-\end{definition}
+\subsection{One-sided traces in flat coordinates}\label{sec:bd-flattrace}
+\leanfiles{BD/Trace/Flat.lean, BD/Trace/FlatLimit.lean, BD/Trace/FlatJump.lean}
 
-\begin{theorem}[\lean{hausdorffMeasure\_le\_of\_subset\_densitySetEps}]\label{thm:bd-density}
-Let $n\ge1$, $u\in BD(\Omega)$, $\varepsilon\in[0,\infty]$ and $Z\subseteq\Theta^\varepsilon_u$. Then
-$\varepsilon\,\mathcal H^{n-1}(Z)\le8^{n-1}\,|Eu|(Z)$.
-\end{theorem}
-\begin{proof}[Idea]
-Federer 2.10.19 with a non-sharp constant: the Vitali covering estimate of \texttt{BV}
-(\lean{BV.HausdorffDensity.hausdorffMeasure\_mul\_le\_vitali}, factor $4^{n-1}$) applied to balls with
-$|Eu|(\overline B_r(x))\ge\varepsilon r^{n-1}=(\varepsilon/2^{n-1})(2r)^{n-1}$.
-\end{proof}
-
-\begin{theorem}[\lean{InBDloc.strainMeasure\_eq\_zero\_of\_projection}, {\cite[Remark~3.3]{ACD1997}}]
-Let $n\ge2$, $\Omega$ open, $u\in BD_{\mathrm{loc}}(\Omega)$, $P\subseteq\R^n$ measurable and $D\subseteq\R^n$ dense. If
-$\mathcal H^{n-1}(P_\xi(P))=0$ for all $\xi\in D$, then $|Eu|(P)=0$.
-\end{theorem}
-\begin{proof}[Idea]
-As for null sets: for compact $K\subseteq P$ the cylinder $K+\R\xi$ is Lebesgue null
-(\lean{exists\_cylinder\_of\_projection}), so $\langle\sigma\xi,\xi\rangle=0$ $|Eu|$-a.e.\ on $K$
-(\lean{IsStrain.quad\_eq\_zero\_of\_cylinder}, \lean{IsStrain.quad\_eq\_zero\_of\_projection}) for $\xi$ in a countable dense
-subset of $D$, hence for all $\xi$ by continuity. A symmetric matrix whose quadratic form vanishes on a nonempty open set is
-zero (\lean{quad\_eq\_zero\_of\_isOpen}), but $|\sigma|=1$.
-\end{proof}
-
-
-%=====================================================================
-\section{One-sided traces on Lipschitz graphs}\label{sec:bd-trace}
-\leanfiles{BD/Trace/Flat.lean, BD/Trace/FlatLimit.lean, BD/Trace/FlatJump.lean, BD/LipschitzTest.lean, BD/Trace/Side.lean, BD/Trace.lean}
-
-The first three files are about an abstract one-dimensional problem in flat coordinates. Let $W$ be a finite-dimensional
+This subsection is about an abstract one-dimensional problem in flat coordinates. Let $W$ be a finite-dimensional
 real inner product space, $d=\dim W$.
 
 \begin{definition}[\lean{HasVertDeriv}]
@@ -2605,17 +2824,26 @@ $S\mapsto m(S\times(0,\rho])$ decrease to $0$ as $\rho\downarrow0$, and their de
 (\lean{ae\_tendsto\_measure\_box\_div}).
 \end{proof}
 
-\begin{theorem}[\lean{HasVertDeriv.ae\_eq\_zero\_of\_trace\_eq}]
+\begin{theorem}[\lean{HasVertDeriv.integral\_trace\_sub\_eq}, \lean{HasVertDeriv.setIntegral\_trace\_sub\_eq}, \lean{HasVertDeriv.ae\_eq\_zero\_of\_trace\_eq}]
 Let \lean{HasVertDeriv U δ G m q} and let $\gamma^\pm$ be measurable with
 $\int_U|s^{-1}\int_0^sG(y,t)\,dt-\gamma^+(y)|\,dy\le m(U\times(0,s])$ and
-$\int_U|s^{-1}\int_{-s}^0G(y,t)\,dt-\gamma^-(y)|\,dy\le m(U\times[-s,0))$ for $0<s<\delta$. Then $q(y,0)=0$ for $m$-a.e.\
-$(y,0)$ with $y\in U$ and $\gamma^+(y)=\gamma^-(y)$.
+$\int_U|s^{-1}\int_{-s}^0G(y,t)\,dt-\gamma^-(y)|\,dy\le m(U\times[-s,0))$ for $0<s<\delta$. Then $\gamma^\pm$ are integrable
+on $U$, the jump part of $q\,m$ on $U\times\{0\}$ is $(\gamma^+-\gamma^-)\,dy$:
+\[
+  \int_A(\gamma^+-\gamma^-)\,dy=\int_{A\times\{0\}}q\,dm\qquad\text{for measurable }A\subseteq U,
+\]
+and in particular $q(y,0)=0$ for $m$-a.e.\ $(y,0)$ with $y\in U$ and $\gamma^+(y)=\gamma^-(y)$.
 \end{theorem}
 \begin{proof}[Idea]
 Test with $\psi(y)K_s(t)$, $K_s(t)=(1-|t|/s)^+$ (\lean{FlatJump.tent}): the left side is $\int\psi(A^-_s-A^+_s)\to\int\psi(\gamma^--\gamma^+)$,
-the right side tends to $-\int_{U\times\{0\}}\psi\,q\,dm$. So $(q\,m)\llcorner(U\times\{0\})=(\gamma^+-\gamma^-)\,dy$, and two finite
-signed measures that agree on smooth test functions agree (\lean{FlatJump.measure\_eq\_zero\_of\_integral\_eq}).
+the right side tends to $-\int_{U\times\{0\}}\psi\,q\,dm$. So $\int_U\psi(\gamma^+-\gamma^-)\,dy=\int_{U\times\{0\}}\psi\,q\,dm$ for smooth
+$\psi$ with compact support in $U$, and a function in $L^1(U)$ and a finite measure with bounded density that agree on these test
+functions agree on measurable subsets of $U$ (\lean{FlatJump.setIntegral\_eq\_of\_integral\_eq}, via Radon--Nikodym derivatives with
+respect to their sum; \lean{FlatJump.measure\_eq\_zero\_of\_integral\_eq} for the last statement).
 \end{proof}
+
+\subsection{Limits on one side}
+\leanfile{BD/Trace/Side.lean}
 
 \begin{definition}[\lean{SideLimit}]
 For $S\subseteq\R^n$, $f\to a$ on the side $S$ at $x_0$ if $r^{-n}\int_{B_r(x_0)\cap S}|f-a|\,dx\to0$ as $r\downarrow0$.
@@ -2635,25 +2863,12 @@ Let $f$ (resp.\ $u$) be a.e.\ strongly measurable on $B_r(x_0)\cap S$ for small 
 \end{lemma}
 Measurability is needed in (1) and (2) because $\int^-$ is a lower integral.
 
-Now let $\Gamma=\{x:\langle e,x\rangle=g(P_ex)\}$ be a Lipschitz graph (\lean{BV.lipGraph e g}; $|e|=1$, $g$ $L$-Lipschitz), $h$ the
+\subsection{One-sided limits on a Lipschitz graph}\label{sec:bd-directional}
+\leanfile{BD/Trace/Directional.lean}
+
+Let $\Gamma=\{x:\langle e,x\rangle=g(P_ex)\}$ be a Lipschitz graph (\lean{BV.lipGraph e g}; $|e|=1$, $g$ $L$-Lipschitz), $h$ the
 height above $\Gamma$ (\lean{BV.graphHeight e g}), and $\xi$ a transversal unit vector ($L|P_e\xi|<\langle e,\xi\rangle$,
 \lean{BV.IsTransversal e L ξ}).
-
-The flattening chart turns $Eu$ into a derivative in flat coordinates; since the chart is only Lipschitz, $Eu$ has to be
-tested with Lipschitz functions.
-
-\begin{theorem}[\lean{IsStrain.integral\_direction\_lipschitz}, \lean{fderiv\_normed\_convolution\_lipschitz}]\label{thm:bd-lipschitz-test}
-Let $\Omega$ be open, \lean{IsStrain Ω u m σ}, $u\in L^1_{\mathrm{loc}}(\Omega)$, $\xi\in\R^n$, and $\varphi$ Lipschitz with compact
-support in $\Omega$. Then
-\[
-  \int\langle u,\xi\rangle\,\partial_\xi\varphi\,dx=-\int\varphi\,\langle\sigma\xi,\xi\rangle\,dm ,
-\]
-where $\partial_\xi\varphi$ is the line derivative (\lean{lineDeriv ℝ φ x ξ}, defined a.e.\ by Rademacher's theorem).
-\end{theorem}
-\begin{proof}[Idea]
-Mollify $\varphi$. For Lipschitz $\varphi$, $\partial_\xi(\rho\star\varphi)=\rho\star\partial_\xi\varphi$ by dominated convergence of the
-difference quotients, and $(\partial_\xi\varphi)\star\rho_\varepsilon\to\partial_\xi\varphi$ a.e.
-\end{proof}
 
 \begin{theorem}[\lean{IsStrain.sideLimit\_inner}]
 Let $n\ge2$, $\Omega$ open, \lean{IsStrain Ω u m σ}, $u\in L^1_{\mathrm{loc}}(\Omega)$, and $\Gamma,\xi$ as above. Then
@@ -2675,9 +2890,60 @@ Lebesgue null sets of $W$ become $\mathcal H^{n-1}$-null subsets of $\Gamma$, wh
 \lean{InBDloc.strainMeasure\_eq\_zero\_of\_hausdorff}.
 \end{proof}
 
+\subsection{Traces on a Lipschitz graph}\label{sec:bd-graphtrace}
+\leanfile{BD/Trace.lean}
+
+Let $\Gamma=$ \lean{BV.lipGraph e g}, $U^+=\{h>0\}$, $U^-=\{h<0\}$, and $\nu_\Gamma=$ \lean{BV.graphNormal e g}.
+
+\begin{definition}[\lean{sideTrace}]
+The one-sided trace of $u$ on the side $S$ at $x$ is the limit of the averages $\fint_{B_{1/(k+1)}(x)\cap S}u\,dy$ as $k\to\infty$
+(an arbitrary value if they do not converge). We write $\gamma^\pm$ for \lean{sideTrace u} on $U^\pm$.
+\end{definition}
+
+\begin{lemma}[\lean{SideLimit.tendsto\_setAverage}, \lean{SideLimit.sideTrace\_eq}, \lean{exists\_stronglyMeasurable\_sideTrace}, \lean{exists\_lowerDensity\_side}]
+If $u\to a$ on $S$ at $x$ (\lean{SideLimit}) and $|B_r(x)\cap S|\ge c\,r^n$ for small $r$, then the averages of $u$ over $B_r(x)\cap S$
+tend to $a$, so the one-sided trace is $a$. For $u\in L^1_{\mathrm{loc}}(\Omega)$ and measurable $S$, \lean{sideTrace u S} agrees on
+$\Omega$ with a strongly measurable function (parametric integrals are measurable, and so are pointwise limits). Both sides of a
+Lipschitz graph have positive lower density at every point of $\Gamma$.
+\end{lemma}
+
+\begin{theorem}[\lean{IsStrain.ae\_sideLimit\_sideTrace}, \lean{InBDloc.ae\_sideLimit\_sideTrace}]
+Let $n\ge2$, $\Omega$ open, $u\in BD_{\mathrm{loc}}(\Omega)$. At $\mathcal H^{n-1}$-a.e.\ $x\in\Gamma\cap\Omega$, $u\to\gamma^\pm(x)$ on $U^\pm$
+and in mean on the half balls $B^{\pm\nu_\Gamma(x)}_r(x)$.
+\end{theorem}
+\begin{proof}[Idea]
+The transversal directions form a nonempty open cone (\lean{isOpen\_setOf\_isTransversal}), so a countable dense set of them, normalized,
+contains $n$ linearly independent vectors and determines symmetric matrices by their quadratic forms
+(\lean{exists\_transversal\_directions}, via \lean{span\_eq\_top\_of\_subset\_closure}, \lean{exists\_linearIndependent\_fin\_subset},
+\lean{quad\_eq\_zero\_of\_isOpen}). By Section~\ref{sec:bd-directional}, $u\cdot\xi$ has one-sided limits for all these $\xi$ at
+$\mathcal H^{n-1}$-a.e.\ point, so $u$ has one-sided limits, which are $\gamma^\pm$ by the lemma. $\Gamma$ is Lebesgue null
+(\lean{volume\_lipGraph}) and flat at the points where $h$ is differentiable, which are $\mathcal H^{n-1}$-almost all, so the one-sided
+limits are limits on half balls.
+\end{proof}
+
 %=====================================================================
-\section{The jump set}\label{sec:bd-jump}
-\leanfile{BD/JumpSet.lean}
+\section{The jump set and the jump part}\label{sec:bd-jumpset}
+
+\subsection{Points of positive density}
+\leanfile{BD/Jump/Density.lean}
+
+\begin{definition}[\lean{densitySetEps}, \lean{densitySet\_eq\_iUnion}]
+For $\varepsilon\in[0,\infty]$, $\Theta^\varepsilon_u=\{x\in\Omega:\limsup_{r\downarrow0}|Eu|(B_r(x))/r^{n-1}>\varepsilon\}$. Then
+$\Theta_u=\bigcup_k\Theta^{1/(k+1)}_u$.
+\end{definition}
+
+\begin{theorem}[\lean{hausdorffMeasure\_le\_of\_subset\_densitySetEps}]\label{thm:bd-density}
+Let $n\ge1$, $u\in BD(\Omega)$, $\varepsilon\in[0,\infty]$ and $Z\subseteq\Theta^\varepsilon_u$. Then
+$\varepsilon\,\mathcal H^{n-1}(Z)\le8^{n-1}\,|Eu|(Z)$.
+\end{theorem}
+\begin{proof}[Idea]
+Federer 2.10.19 with a non-sharp constant: the Vitali covering estimate of \texttt{BV}
+(\lean{BV.HausdorffDensity.hausdorffMeasure\_mul\_le\_vitali}, factor $4^{n-1}$) applied to balls with
+$|Eu|(\overline B_r(x))\ge\varepsilon r^{n-1}=(\varepsilon/2^{n-1})(2r)^{n-1}$.
+\end{proof}
+
+\subsection{The jump set}\label{sec:bd-jump}
+\leanfiles{BD/Jump/Set.lean, BD/Jump/PositiveDensity.lean}
 
 \begin{theorem}[\lean{InBD.hausdorffMeasure\_densitySet\_diff\_jumpSet}, {\cite[Prop.~3.5]{ACD1997}}]
 Let $n\ge2$, $\Omega\subseteq\R^n$ open and $u\in BD(\Omega)$. Then
@@ -2695,25 +2961,286 @@ unrectifiable part $P$ (\lean{BV.exists\_isGraphRectifiable\_isPurelyGraphUnrect
 (\lean{BV.ae\_hausdorffMeasure\_projOrth\_eq\_zero\_of\_graph}) the projections of $P$ are null for a.e.\ direction, hence for a dense set,
 so $|Eu|(P)=0$ and $\mathcal H^{n-1}(P)=0$.
 
-On one graph $\Gamma$ (\lean{InBD.hausdorffMeasure\_lipGraph\_inter\_densitySetEps\_diff\_jumpSet}): the transversal directions form a
-nonempty open cone (\lean{isOpen\_setOf\_isTransversal}), so a countable dense set of them contains $n$ linearly independent
-vectors (\lean{span\_eq\_top\_of\_subset\_closure}, \lean{exists\_linearIndependent\_fin\_subset}). By Section~\ref{sec:bd-trace}, at
-$\mathcal H^{n-1}$-a.e.\ $x\in\Gamma\cap\Omega$, $u\cdot\xi$ has one-sided limits for all these $\xi$, so $u$ has one-sided limits $a^\pm$;
-$\Gamma$ is Lebesgue null (\lean{volume\_lipGraph}) and flat at the points where $h$ is differentiable, which are
-$\mathcal H^{n-1}$-almost all, so $a^\pm$ are limits on half balls. If $a^+\ne a^-$, $x\in J_u$. The points with $a^+=a^-$ satisfy
+On one graph $\Gamma$ (\lean{InBD.hausdorffMeasure\_lipGraph\_inter\_densitySetEps\_diff\_jumpSet}): by
+Section~\ref{sec:bd-graphtrace}, at $\mathcal H^{n-1}$-a.e.\ $x\in\Gamma\cap\Omega$, $u$ has the limits $\gamma^\pm(x)$ on the two sides
+and on half balls. If $\gamma^+(x)\ne\gamma^-(x)$, $x\in J_u$. The points with $\gamma^+=\gamma^-$ satisfy
 $\langle\sigma\xi,\xi\rangle=0$ for a dense set of transversal $\xi$, hence $\sigma=0$ (symmetry and
 \lean{quad\_eq\_zero\_of\_isOpen}); since $|\sigma|=1$ $|Eu|$-a.e., this set is $|Eu|$-null and therefore $\mathcal H^{n-1}$-null on
 $\Theta^\varepsilon_u$.
 \end{proof}
 
-\section{The main results of \texttt{BD}}
+\begin{theorem}[\lean{InBDloc.hausdorffMeasure\_densitySet\_diff\_jumpSet}, \lean{InBDloc.exists\_lipGraph\_cover\_densitySet}, \lean{InBDloc.exists\_isCountablyRectifiable\_densitySet}]
+Let $n\ge2$, $\Omega$ open and $u\in BD_{\mathrm{loc}}(\Omega)$. Then $\mathcal H^{n-1}(\Theta_u\setminus J_u)=0$, and there are
+countably many Lipschitz graphs $\Gamma_i=$ \lean{lipGraph (e i) (g i)} with
+$\mathcal H^{n-1}(\Theta_u\setminus\bigcup_i\Gamma_i)=0$; in particular $\Theta_u$ is countably $(n-1)$-rectifiable up to an
+$\mathcal H^{n-1}$-null set.
+\end{theorem}
+\begin{proof}[Idea]
+For $u\in BD(\Omega)$ the graph part $T$ of the previous proof covers $\Theta^\varepsilon_u$ up to a null set
+(\lean{InBD.exists\_isGraphRectifiable\_densitySetEps}); take the union over $\varepsilon=1/k$. For $BD_{\mathrm{loc}}$, cover $\Omega$
+by countably many balls with closures in $\Omega$ and use the locality of $\Theta_u$ and $J_u$
+(\lean{IsGraphRectifiable.biUnion}).
+\end{proof}
+
+\begin{theorem}[\lean{InBDloc.liminf\_pos\_of\_mem\_jumpSetL1}, \lean{InBDloc.jumpSetL1\_subset\_densitySet}, \lean{InBDloc.exists\_isCountablyRectifiable\_jumpSetL1}]
+Let $\Omega$ be open and $u\in BD_{\mathrm{loc}}(\Omega)$. At every $x\in J_u$, $\liminf_{r\downarrow0}|Eu|(B_r(x))/r^{n-1}>0$; hence
+$J_u\subseteq\Theta_u$, and for $n\ge2$ the jump set $J_u$ is countably $(n-1)$-rectifiable up to an $\mathcal H^{n-1}$-null set.
+\end{theorem}
+\begin{proof}[Idea]
+Let $x\in J_u$ with limits $a\ne b$ on the half balls $H^\pm_r$ with normals $\pm\nu$, and suppose that the density tends to $0$ along
+some $r\downarrow0$. Korn--Poincar\'e gives rigid $\rho_r$ with $r^{-n}\int_{B_r(x)}|u-\rho_r|\to0$. A rigid motion satisfies
+$\rho(y)+\rho(2x-y)=2\rho(x)$ and $\langle\rho(y)-\rho(x),y-x\rangle=0$ (\lean{IsRigid.add\_apply\_reflect}, \lean{IsRigid.inner\_sub\_sub}),
+so $|\langle a-b,y-x\rangle|\le(|\rho(y)-a|+|\rho(2x-y)-b|)\,|y-x|$ (\lean{IsRigid.abs\_inner\_le}). On the cone
+$\{y\in H^+_r:\delta|y-x|\le|\langle a-b,y-x\rangle|\}$, which has measure $c\,r^n$ with $c>0$ for some $\delta>0$
+(\lean{exists\_volume\_coneHalfBall\_pos}), the right side is at least $\delta$; since $y\mapsto2x-y$ maps $H^+_r$ onto $H^-_r$, this
+contradicts the half-ball limits (\lean{lintegral\_halfBall\_ge}). No blow-up and no rescaling of $Eu$ is needed.
+\end{proof}
+
+\subsection{The jump formula on a Lipschitz graph}\label{sec:bd-jumppart}
+\leanfile{BD/Jump/Part.lean}
+
+Let $\Gamma$, $U^\pm$, $\nu_\Gamma$ and $\gamma^\pm$ be as in Section~\ref{sec:bd-graphtrace}, and let
+$(\gamma^+-\gamma^-)\odot\nu_\Gamma=$ \lean{graphJump u e g}, where $a\odot b=(a\otimes b+b\otimes a)/2$ (\lean{symProd}); $c=$
+\lean{BV.gaussGreenConst}, so that $c\,\mu H[n-1]$ is the normalized Hausdorff measure on $\R^n$ (\lean{smul\_hausdorffMeasure\_eq}).
+
+\begin{theorem}[\lean{IsStrain.restrict\_lipGraph}, \lean{IsStrain.ae\_eq\_jump}, \lean{IsStrain.setIntegral\_lipGraph}]
+Let $n\ge2$, $\Omega$ open, \lean{IsStrain Ω u m σ}, $u\in L^1_{\mathrm{loc}}(\Omega)$. Then
+\[
+  m\llcorner(\Gamma\cap\Omega)=|(\gamma^+-\gamma^-)\odot\nu_\Gamma|\;c\,\mathcal H^{n-1}\llcorner(\Gamma\cap\Omega),\qquad
+  \sigma=\frac{(\gamma^+-\gamma^-)\odot\nu_\Gamma}{|(\gamma^+-\gamma^-)\odot\nu_\Gamma|}\quad m\text{-a.e.\ on }\Gamma,
+\]
+and $\int_B\sigma\,dm=c\int_B(\gamma^+-\gamma^-)\odot\nu_\Gamma\,d\mathcal H^{n-1}$ for measurable $B\subseteq\Gamma\cap\Omega$.
+If moreover $m(B)<\infty$, then $(\gamma^+-\gamma^-)\odot\nu_\Gamma$ and $\gamma^+-\gamma^-$ are $\mathcal H^{n-1}$-integrable on $B$
+(\lean{IsStrain.integrableOn\_graphJump}, \lean{IsStrain.integrableOn\_sideTrace\_sub}; $|a|\le\sqrt2\,|a\odot\nu|$ for $|\nu|=1$,
+\lean{norm\_le\_symProd}).
+\end{theorem}
+\begin{proof}[Idea]
+Since $m$ does not charge $\mathcal H^{n-1}$-null sets, $m\llcorner\Gamma=a\,\mathcal H^{n-1}\llcorner\Gamma$ with
+$a=d(m\llcorner\Gamma)/d(\mathcal H^{n-1}\llcorner\Gamma)$ (\lean{IsStrain.restrict\_lipGraph\_ac}; $\mathcal H^{n-1}\llcorner\Gamma$ is
+locally finite). Fix a transversal unit vector $\xi$ and the chart $\Psi$ of \lean{BV.exists\_graphChart}. On a box with closure in
+$\Omega$, the theorem on the jump part in Section~\ref{sec:bd-flattrace} gives
+$\int_A(\gamma^+_\xi-\gamma^-_\xi)\,dy=\int_{\Psi(A\times\{0\})}\langle\sigma\xi,\xi\rangle\,dm$ (\lean{IsStrain.exists\_box\_jump}); the
+chart traces are $\gamma^\pm_\xi(y)=\langle\gamma^\pm(\Psi(y,0)),\xi\rangle$ for a.e.\ $y$ (uniqueness of one-sided limits), and the area
+formula \lean{BV.map\_graphChart} turns $dy$ into $c\,\langle\nu_\Gamma,\xi\rangle\,\mathcal H^{n-1}\llcorner\Gamma$. Comparing set
+integrals, $a\langle\sigma\xi,\xi\rangle=c\langle\gamma^+-\gamma^-,\xi\rangle\langle\nu_\Gamma,\xi\rangle=c\,\langle((\gamma^+-\gamma^-)\odot\nu_\Gamma)\xi,\xi\rangle$
+$\mathcal H^{n-1}$-a.e.\ on $\Gamma\cap\Omega$ (\lean{IsStrain.rnDeriv\_mul\_quad\_eq}, \lean{quad\_symProd}). For a countable set of
+transversal directions that determines symmetric matrices, this gives $a\sigma=c\,(\gamma^+-\gamma^-)\odot\nu_\Gamma$
+(\lean{IsStrain.rnDeriv\_smul\_eq}), and taking norms $a=c\,|(\gamma^+-\gamma^-)\odot\nu_\Gamma|$ (\lean{IsStrain.rnDeriv\_lipGraph\_eq}).
+\end{proof}
+
+\subsection{The jump part of the strain}\label{sec:bd-jumpformula}
+\leanfile{BD/Jump/Formula.lean}
+
+At a jump point $x\in J_u$ with one-sided limits $a\ne b$ on the half balls with normals $\pm\nu$, the triple $(a,b,\nu)$ is
+unique up to the change to $(b,a,-\nu)$; more precisely, if $u$ has limits in mean $a'$, $b'$ on the half balls with normals
+$\pm\nu'$, $|\nu'|=1$, then $(a',b',\nu')=(a,b,\nu)$ or $(b,a,-\nu)$ (\lean{MeanLimit.jump\_unique}; limits on two half balls
+whose half spaces overlap agree, \lean{MeanLimit.eq\_of\_inner\_pos}). Hence $(a-b)\odot\nu$ does not depend on the choice
+(\lean{MeanLimit.symProd\_eq\_of\_jump}); \lean{jumpTensor u x} is this tensor at jump points and $0$ elsewhere
+(\lean{jumpTensor\_eq}, \lean{jumpTensor\_ne\_zero}). Let $c=$ \lean{BV.gaussGreenConst} as in Section~\ref{sec:bd-jumppart}.
+
+\begin{theorem}[\lean{IsStrain.measure\_eq\_lintegral\_jumpTensor}, \lean{IsStrain.restrict\_densitySet}, \lean{IsStrain.ae\_eq\_jumpTensor}, \lean{IsStrain.setIntegral\_jumpTensor}]
+Let $n\ge2$, $\Omega$ open, \lean{IsStrain Ω u m σ}, $u\in L^1_{\mathrm{loc}}(\Omega)$, and $\theta=$ \lean{jumpTensor u}. For every
+measurable $B\subseteq\Theta_u$,
+\[
+  m\llcorner B=|\theta|\;c\,\mathcal H^{n-1}\llcorner B,\qquad
+  \int_B\sigma\,dm=c\int_B\theta\,d\mathcal H^{n-1},
+\]
+and $\sigma=\theta/|\theta|$ $m$-a.e.\ on $\Theta_u$. If $m(B)<\infty$, $\theta$ is $\mathcal H^{n-1}$-integrable on $B$
+(\lean{IsStrain.integrableOn\_jumpTensor}). Since $J_u\subseteq\Theta_u$ and $\mathcal H^{n-1}(\Theta_u\setminus J_u)=0$, the same holds
+with $J_u$ in place of $\Theta_u$: $Eu\llcorner J_u=(u^+-u^-)\odot\nu_u\,c\,\mathcal H^{n-1}\llcorner J_u$.
+\end{theorem}
+\begin{proof}[Idea]
+Cover $\Theta_u$ by Lipschitz graphs $\Gamma_i$ up to an $\mathcal H^{n-1}$-null set (Section~\ref{sec:bd-jump}), which is $m$-null
+(\lean{IsStrain.absolutelyContinuous\_hausdorff}). At $\mathcal H^{n-1}$-a.e.\ $x\in\Gamma_i\cap J_u$ the traces $\gamma^\pm$ are the limits on
+the half balls with normals $\pm\nu_{\Gamma_i}(x)$ and $|\nu_{\Gamma_i}(x)|=1$ (Rademacher), so by uniqueness every jump triple at $x$ is
+$(\nu_{\Gamma_i},\gamma^+,\gamma^-)$ or $(-\nu_{\Gamma_i},\gamma^-,\gamma^+)$ (\lean{InBDloc.ae\_jump\_triple\_eq}) and
+$(\gamma^+-\gamma^-)\odot\nu_{\Gamma_i}=\theta$ there (\lean{InBDloc.ae\_graphJump\_eq\_jumpTensor},
+\lean{InBDloc.exists\_cover\_jumpTensor}). Apply the jump formula of Section~\ref{sec:bd-jumppart} on the disjoint pieces
+$\Gamma_i\setminus\bigcup_{j<i}\Gamma_j$ and sum. Measurability of $\theta$ with respect to $\mathcal H^{n-1}\llcorner B$ comes from the
+strongly measurable versions of the traces (\lean{exists\_stronglyMeasurable\_graphJump},
+\lean{InBDloc.aestronglyMeasurable\_jumpTensor}).
+\end{proof}
+
+\subsection{Flatness of the strain at jump points; averages}\label{sec:bd-flat}
+\leanfiles{BD/Jump/Flatness.lean, BD/Jump/Averages.lean}
+
+Let $\Gamma=$ \lean{BV.lipGraph e g}, $\gamma^\pm$, $\nu_\Gamma$ and $c$ be as in Section~\ref{sec:bd-jumppart}, and
+$w=$ \lean{twoValued e g a b}. The strain of $u-w$ is $Eu-Ew$ with cancellation on $\Gamma$; the triangle inequality
+$|E(u-w)|\le|Eu|+|Ew|$ (\lean{InBDloc.sub}) would leave a term of order $r^{n-1}$ in $B_r(x)$, $x\in\Gamma$.
+
+\begin{theorem}[\lean{IsStrain.isStrain\_sub\_twoValued}, \lean{IsStrain.strainMeasure\_sub\_twoValued}]
+Let $n\ge2$, $\Omega$ open, \lean{IsStrain Ω u m σ}, $u\in L^1_{\mathrm{loc}}(\Omega)$, $a,b\in\R^n$. Then $u-w\in BD_{\mathrm{loc}}(\Omega)$ and
+\[
+  |E(u-w)|=m\llcorner(\Omega\setminus\Gamma)+|(\gamma^+-\gamma^--(a-b))\odot\nu_\Gamma|\;c\,\mathcal H^{n-1}\llcorner(\Gamma\cap\Omega).
+\]
+\end{theorem}
+\begin{proof}[Idea]
+For a test function $\varphi$ with support in $\Omega$, split $\int\varphi\sigma\,dm$ into $\Omega\setminus\Gamma$ and $\Gamma\cap\Omega$; on $\Gamma$
+the jump formula with weight $\varphi$ gives $c\int_{\Gamma\cap\Omega}\varphi(\gamma^+-\gamma^-)\odot\nu_\Gamma\,d\mathcal H^{n-1}$
+(\lean{IsStrain.setIntegral\_mul\_lipGraph}), and $Ew=c(a-b)\odot\nu_\Gamma\,\mathcal H^{n-1}\llcorner\Gamma$. So
+$E(u-w)=h\kappa$ with $\kappa=m\llcorner(\Omega\setminus\Gamma)+c\,\mathcal H^{n-1}\llcorner(\Gamma\cap\Omega)$ and $h=\sigma$ off $\Gamma$,
+$h=(\gamma^+-\gamma^--(a-b))\odot\nu_\Gamma$ on $\Gamma$, and $|E(u-w)|=|h|\kappa$ (\lean{isStrain\_withDensity}).
+\end{proof}
+
+\begin{theorem}[Flatness at jump points; \lean{InBDloc.ae\_tendsto\_strain\_sub\_twoValued}, \lean{InBDloc.ae\_flat\_jump}]
+Let $n\ge2$ and $u\in BD_{\mathrm{loc}}(\Omega)$. At $\mathcal H^{n-1}$-a.e.\ $x\in\Gamma\cap\Omega$,
+$r^{1-n}|E(u-\text{\lean{twoValued e g}}\,\gamma^+(x)\,\gamma^-(x))|(B_r(x))\to0$. At $\mathcal H^{n-1}$-a.e.\ $x\in J_u$, for every jump
+triple $(\nu,a,b)$ at $x$ there is a Lipschitz graph $\Gamma$ through $x$, with $h$ differentiable at $x$ and $\nu_\Gamma(x)=\nu$, such that
+$r^{1-n}|E(u-\text{\lean{twoValued e g a b}})|(B_r(x))\to0$.
+\end{theorem}
+\begin{proof}[Idea]
+By the previous theorem $|E(u-w)|(B_r(x))\le m\llcorner(\Omega\setminus\Gamma)(B_r(x))+c\int_{\Gamma\cap B_r(x)}|f-f(x)|\,d\mathcal H^{n-1}$
+with $f=\gamma^+-\gamma^-$; both terms are $o(r^{n-1})$ at a.e.\ point of $\Gamma\cap\Omega$ by the differentiation theorems on Lipschitz
+graphs (Section~\ref{sec:lipgraph}). For $J_u$, cover it by graphs; at a.e.\ point the jump triple is $(\nu_\Gamma,\gamma^+,\gamma^-)$ or
+$(-\nu_\Gamma,\gamma^-,\gamma^+)$ (\lean{InBDloc.ae\_jump\_triple\_eq}). In the second case reverse the orientation: \lean{lipGraph (-e) (-g)}
+is the same graph with height $-h$ and normal $-\nu_\Gamma$ (\lean{BV.graphHeight\_neg}, \lean{BV.lipGraph\_neg}, \lean{BV.graphNormal\_neg}),
+and the two-valued fields differ only on the Lebesgue null set $\Gamma$ (\lean{InBDloc.congr\_ae}).
+\end{proof}
+
+The two half balls have the same volume, half that of the ball (\lean{volume\_halfBall\_neg}, \lean{two\_mul\_volume\_halfBall}, by the
+reflection $y\mapsto2x-y$; in \texttt{BD/Basic/Basic.lean}). Hence, for $u\in BD_{\mathrm{loc}}(\Omega)$, if $u\to a$ in mean on the half balls with
+normal $\nu$ and $u\to b$ on those with normal $-\nu$, then $\fint_{B_r(x)}u\to(a+b)/2$
+(\lean{InBDloc.tendsto\_setAverage\_ball\_of\_halfBall}); at $x\in\Omega\setminus D(u)$ there is a Lebesgue value $a$ and
+$\fint_{B_r(x)}u\to a$ (\lean{InBDloc.exists\_laverage\_of\_notMem}, \lean{InBDloc.tendsto\_setAverage\_ball\_of\_notMem}).
+
+%=====================================================================
+\section{The decomposition of the strain}\label{sec:bd-decomposition}
+\leanfile{BD/Decomposition.lean}
+
+For $u\in BD_{\mathrm{loc}}(\Omega)$ let $\sigma=$ \lean{strainPolar Ω u} be the density of $Eu$ with respect to $|Eu|$
+(\lean{InBDloc.isStrain\_strainPolar}), $e(u)=$ \lean{strainDensity Ω u} $=\sigma\,d|Eu|/dx$ the approximate symmetric gradient,
+$|E^su|=$ \lean{strainSing Ω u} the singular part of $|Eu|$ with respect to Lebesgue measure, $|E^ju|=$ \lean{strainJump Ω u}
+$=|Eu|\llcorner J_u$ and $|E^cu|=$ \lean{strainCantor Ω u} $=|E^su|\llcorner(\Omega\setminus J_u)$ (definitions in
+\texttt{BD/Defs.lean}). Then $|e(u)|=d|Eu|/dx$ a.e.\ and $|Eu|=|e(u)|\,dx+|E^su|$ (\lean{InBDloc.strainMeasure\_eq\_add}); in the sense of
+distributions $Eu=e(u)\,dx+\sigma|E^su|$ (\lean{InBDloc.integral\_eq\_strainDensity\_add}).
+
+\begin{theorem}[\lean{InBDloc.strainMeasure\_eq\_add\_add}, \lean{InBDloc.strainCantor\_eq\_zero\_of\_sigmaFinite}]
+Let $n\ge2$ and $u\in BD_{\mathrm{loc}}(\Omega)$. Then
+\[
+  |Eu|=|e(u)|\,dx+|Eu|\llcorner J_u+|E^cu|,\qquad |E^su|=|Eu|\llcorner J_u+|E^cu|,
+\]
+both singular parts are singular with respect to Lebesgue measure (\lean{InBDloc.strainJump\_mutuallySingular},
+\lean{strainCantor\_mutuallySingular}), $|Eu|\llcorner J_u=|Eu|\llcorner\Theta_u$ (\lean{InBDloc.strainJump\_eq\_restrict\_densitySet}), and
+$|E^cu|(B)=0$ for every $B$ that is $\sigma$-finite for $\mathcal H^{n-1}$.
+\end{theorem}
+\begin{proof}[Idea]
+$J_u$ need not be Borel, but it agrees $|Eu|$-a.e.\ with a Borel set $T\subseteq\Omega$ that is Lebesgue-null and covered by countably many
+Lipschitz graphs (\lean{InBDloc.exists\_ae\_eq\_jumpSetL1}): $J_u\setminus T$ is $\mathcal H^{n-1}$-null, hence $|Eu|$-null; at every point
+of $T\setminus\Theta_u$ the $(n-1)$-density of $|Eu|$ vanishes, and $T$ is $\sigma$-finite for $\mathcal H^{n-1}$, so $|Eu|(T\setminus\Theta_u)=0$
+by the upper density bound of Section~\ref{sec:lipgraph} (\lean{strainMeasure\_diff\_densitySet}); and
+$\mathcal H^{n-1}(\Theta_u\setminus J_u)=0$. Since $|e(u)|\,dx$ does not charge $T$, $|E^su|\llcorner T=|Eu|\llcorner T$. The same density argument
+gives $|Eu|(B\setminus\Theta_u)=0$ for $\sigma$-finite $B$, while $|E^cu|$ lives off $T$.
+\end{proof}
+
+%=====================================================================
+\section{\texorpdfstring{$SBD$}{SBD} and \texorpdfstring{$SBD^p$}{SBDp}}\label{sec:bd-sbd}
+\leanfile{BD/SBD/Basic.lean}
+
+$u\in SBD(\Omega)$ (\lean{IsSBD}) if $u\in BD(\Omega)$ and $E^cu=0$; then $|Eu|=|e(u)|\,dx+|Eu|\llcorner J_u$
+(\lean{IsSBD.strainMeasure\_eq}, \lean{isSBD\_iff}). $u\in SBD^p(\Omega)$ (\lean{IsSBDp}) if moreover $e(u)\in L^p(\Omega)$ and
+$\mathcal H^{n-1}(J_u)<\infty$. A field of $BD(\Omega)$ whose singular part is concentrated on an $\mathcal H^{n-1}$-$\sigma$-finite set is in
+$SBD(\Omega)$ (\lean{InBD.isSBD\_of\_concentrated}). Examples: $C^1$ fields of $BD(\Omega)$ (\lean{isSBD\_of\_contDiff}), and, for bounded open
+$\Omega$, the two-valued field \lean{twoValued e g a b}, which is in $SBD^p(\Omega)$ for every $p$ ($e(w)=0$ and $J_w\subseteq\Gamma$;
+\lean{isSBDp\_twoValued}, \lean{jumpSetL1\_twoValued\_subset}).
+
+%=====================================================================
+\section{Slicing}\label{sec:bd-slicing}
+
+\subsection{The slicing theorem}
+\leanfile{BD/Slicing/Basic.lean}
+
+Let $\Phi\colon W\times\R\to\R^n$ be a measure preserving linear isomorphism and $\xi=\Phi(0,1)$, as in Section~\ref{sec:slicing}. The slices of a field
+$u$ in direction $\xi$ are the scalar functions $u^\xi_y(t)=\langle u(\Phi(y,t)),\xi\rangle$ on $\Omega^\xi_y=\{t:\Phi(y,t)\in\Omega\}$; for a unit vector
+$\xi$ and $\Phi(y,t)=Jy+t\xi$ these are the usual slices $t\mapsto\langle u(y+t\xi),\xi\rangle$, $y\in\xi^\perp$. With $\sigma=$ \lean{strainPolar Ω u}
+and $\langle M\xi,\xi\rangle=$ \lean{quad M ξ}, the derivative of $u\cdot\xi$ in direction $\xi$ is $\langle Eu\,\xi,\xi\rangle=\langle\sigma\xi,\xi\rangle|Eu|$
+(\lean{IsStrain.integral\_direction}), that is, \lean{HasDirDeriv} holds (\lean{IsStrain.hasDirDeriv}, \lean{InBD.hasDirDeriv}).
+
+\begin{theorem}[\lean{InBD.ae\_memBV\_slice}, \lean{InBD.integral\_slice\_deriv}, \lean{InBD.lintegral\_sliceVar}, \lean{InBD.ae\_sliceSign\_eq}]
+Let $u\in BD(\Omega)$ be Borel. For a.e.\ $y\in W$, $u^\xi_y\in BV(\Omega^\xi_y)$ and $Du^\xi_y=\operatorname{sign}\langle\sigma\xi,\xi\rangle\,|Du^\xi_y|$. For all
+Borel sets $B$
+\[
+  \langle Eu\,\xi,\xi\rangle(B)=\int_WDu^\xi_y(B^\xi_y)\,dy,\qquad|\langle Eu\,\xi,\xi\rangle|(B)=\int_W|Du^\xi_y|(B^\xi_y)\,dy .
+\]
+In particular $\int_WV(u^\xi_y,\Omega^\xi_y)\,dy=|\langle Eu\,\xi,\xi\rangle|(\Omega)\le|\xi|^2|Eu|(\Omega)$ (\lean{InBD.lintegral\_variation\_slice},
+\lean{InBD.lintegral\_variation\_slice\_le}).
+\end{theorem}
+\begin{proof}[Idea]
+The slicing theorem of Section~\ref{sec:slicing} under the hypothesis \lean{HasDirDeriv}; $|\langle\sigma\xi,\xi\rangle|\le|\sigma||\xi|^2$.
+\end{proof}
+
+\subsection{Fine properties of the slices}
+\leanfile{BD/Slicing/Fine.lean}
+
+We keep the notation of the previous subsection.
+
+\begin{theorem}[\lean{InBD.ae\_derivDensity\_slice}]
+Let $u\in BD(\Omega)$ be Borel. For a.e.\ $y$ and a.e.\ $t$, $\nabla u^\xi_y(t)=\langle e(u)(\Phi(y,t))\xi,\xi\rangle$, where $e(u)=$
+\lean{strainDensity Ω u} is the density of the absolutely continuous part of $Eu$ (Section~\ref{sec:bd-decomposition}).
+\end{theorem}
+\begin{proof}[Idea]
+Off a Lebesgue null set carrying $E^su$, $\langle\sigma\xi,\xi\rangle|Eu|=\langle e(u)\xi,\xi\rangle\,dx$ (\lean{InBD.exists\_null\_set\_quad});
+then the slicing theorem for the absolutely continuous part applies.
+\end{proof}
+
+\begin{theorem}[\lean{IsSBD.ae\_isSBV\_slice}]
+Let $n\ge2$, $u\in SBD(\Omega)$ be Borel, $\xi$ a unit vector and $J\colon\R^{n-1}\to\xi^\perp$ an isometry. For a.e.\ $y$ the slice
+$t\mapsto\langle u(Jy+t\xi),\xi\rangle$ is in $SBV(\Omega^\xi_y)$.
+\end{theorem}
+\begin{proof}[Idea]
+$E^su$ is concentrated on a Borel set $T$ covered by countably many Lipschitz graphs (\lean{InBDloc.exists\_ae\_eq\_jumpSetL1}), so $D^su^\xi_y$ is
+concentrated on $T^\xi_y$ for a.e.\ $y$ (\lean{HasDirDeriv.ae\_derivSing\_slice\_compl}). Each graph has locally finite $\mathcal H^{n-1}$ measure, so
+$T^\xi_y$ is countable for a.e.\ $y$ (\lean{ae\_finite\_slice}, \lean{ae\_countable\_slice}), and \lean{MemBV.isSBV\_of\_countable} applies.
+\end{proof}
+
+\begin{theorem}[\lean{InBD.exists\_slice\_jump}]
+Let $n\ge2$, $u\in BD(\Omega)$ be Borel, $\xi$ and $J$ as above. There is a Borel set $T$, covered by countably many Lipschitz graphs and equal to $J_u$
+up to a $|Eu|$-null set, such that for all Borel sets $B$
+\[
+  \langle E^ju\,\xi,\xi\rangle(B)=\int Du^\xi_y\big((B\cap T)^\xi_y\big)\,dy,\qquad|\langle E^ju\,\xi,\xi\rangle|(B)=\int|Du^\xi_y|\big((B\cap T)^\xi_y\big)\,dy,
+\]
+and for a.e.\ $y$ the slice $T^\xi_y$ is countable and $|Du^\xi_y|(T^\xi_y\setminus S_{u^\xi_y})=0$: on $T^\xi_y$, $Du^\xi_y$ consists of atoms at
+approximate discontinuity points.
+\end{theorem}
+\begin{proof}[Idea]
+$E^ju=Eu\llcorner T$; apply the slicing theorem to $B\cap T$, and \lean{MemBV.totalVariation\_singleton\_eq\_zero} to the countably many points of $T^\xi_y$.
+\end{proof}
+
+\subsection{Characterization of \texorpdfstring{$BD$}{BD} by slices}
+\leanfile{BD/Slicing/Converse.lean}
+
+\begin{theorem}[\lean{inBD\_of\_slices}]
+Let $u\in L^1(\Omega;\R^n)$ and suppose that for all $i\le j$ there is $\Phi$ as above with $\xi=\Phi(0,1)$ parallel to $e_i+e_j$ and
+$\int_WV(u^\xi_y,\Omega^\xi_y)\,dy<\infty$. Then $u\in BD(\Omega)$.
+\end{theorem}
+\begin{proof}[Idea]
+With $G_{kl}=\langle u,a\rangle\,\partial_a\varphi$ for $a=c_{kl}(e_k+e_l)$, polarization gives
+$u_i\partial_j\varphi+u_j\partial_i\varphi=G_{ij}/c_{ij}^2-G_{ii}/(4c_{ii}^2)-G_{jj}/(4c_{jj}^2)$, and
+$|\int G_{kl}|\le\|\varphi\|_\infty\int_WV(u^\xi_y,\Omega^\xi_y)\,dy$ (\lean{abs\_integral\_mul\_lineDeriv\_le\_of\_slices}). So the distribution
+$Eu$ is bounded by a multiple of the sup norm and hence a finite measure (\lean{exists\_isStrain\_of\_le}).
+\end{proof}
+
+%=====================================================================
+\section{The main results of \texttt{BD}}\label{sec:bd-main}
 \leanfile{BD/Main.lean}
 
 \texttt{BD/Main.lean} (namespace \lean{BD.Main}) restates the headline results for users of the
 library: \lean{korn\_poincare}, \lean{lowerSemicontinuous}, \lean{strainMeasure\_eq\_zero\_of\_hausdorff},
 \lean{strainMeasure\_eq\_zero\_of\_projection} (with the projection written out),
-\lean{hausdorffMeasure\_le\_strainMeasure} (the density estimate of \texttt{BD/Density.lean}) and
-\lean{hausdorffMeasure\_densitySet\_diff\_jumpSet}. The table lists the results with their names in
+\lean{hausdorffMeasure\_le\_strainMeasure} (the density estimate of \texttt{BD/Jump/Density.lean}),
+\lean{hausdorffMeasure\_densitySet\_diff\_jumpSet} (and \lean{hausdorffMeasure\_densitySet\_diff\_jumpSet\_loc} for $BD_{\mathrm{loc}}$),
+\lean{jumpSetL1\_subset\_densitySet}, \lean{exists\_lipGraph\_cover\_densitySet},
+\lean{exists\_isCountablyRectifiable\_jumpSetL1}, \lean{sideLimit\_sideTrace}, \lean{exists\_stronglyMeasurable\_sideTrace},
+\lean{flat\_jump}, \lean{tendsto\_setAverage\_ball\_of\_notMem}, \lean{tendsto\_setAverage\_ball\_of\_jump},
+\lean{strainMeasure\_eq\_add\_add}, \lean{strainCantor\_eq\_zero\_of\_sigmaFinite}, \lean{strainMeasure\_eq\_of\_isSBD},
+\lean{isSBD\_of\_concentrated}, \lean{isSBDp\_twoValued}, the slicing theorems \lean{ae\_memBV\_slice},
+\lean{integral\_slice\_deriv}, \lean{lintegral\_varPush\_slice}, \lean{ae\_derivDensity\_slice}, \lean{lintegral\_variation\_slice\_le},
+\lean{ae\_isSBV\_slice}, \lean{exists\_slice\_jump}, \lean{inBD\_of\_slices} (for
+$\Phi(y,t)=Jy+t\xi$, $|\xi|=1$), and,
+with the normalized $\mathcal H^{n-1}$, \lean{integral\_twoValued}, \lean{isStrain\_twoValued}, \lean{restrict\_lipGraph},
+\lean{ae\_eq\_jump}, \lean{setIntegral\_lipGraph}, \lean{integrableOn\_graphJump}, \lean{integrableOn\_sideTrace\_sub},
+\lean{ae\_jump\_triple\_eq}, \lean{jumpTensor\_eq}, \lean{measure\_eq\_lintegral\_jumpTensor}, \lean{restrict\_densitySet}, \lean{ae\_eq\_jumpTensor},
+\lean{setIntegral\_jumpTensor}, \lean{strainMeasure\_sub\_twoValued} (the other
+statements use Mathlib's $\mu H[n-1]$, as only null sets and estimates up to constants occur there). The table lists the results with their names in
 the development files.
 
 {\small
@@ -2730,7 +3257,23 @@ $u_k\to v$ in $L^1$, $\liminf|Eu_k|(\Omega)<\infty$ $\Rightarrow$ $v\in BD(\Omeg
 Korn--Poincar\'e: $\int_{B_t}|u-\rho|\le C\,t\,|Eu|(B_t)$, $\rho$ rigid & \lean{korn\_poincare} \\
 $|Eu|(P)=0$ if $\mathcal H^{n-1}(P_\xi P)=0$ for a dense set of $\xi$ & \lean{InBDloc.strainMeasure\_eq\_zero\_of\_projection} \\
 one-sided limits of $u\cdot\xi$ at $\mathcal H^{n-1}$-a.e.\ point of a Lipschitz graph & \lean{IsStrain.sideLimit\_inner} \\
-$\mathcal H^{n-1}(\Theta_u\setminus J_u)=0$ for $u\in BD(\Omega)$ \cite[Prop.~3.5]{ACD1997} & \lean{InBD.hausdorffMeasure\_densitySet\_diff\_jumpSet} \\
+$\mathcal H^{n-1}(\Theta_u\setminus J_u)=0$ for $u\in BD(\Omega)$ \cite[Prop.~3.5]{ACD1997}, and for $u\in BD_{\mathrm{loc}}(\Omega)$ & \lean{InBD.hausdorffMeasure\_densitySet\_diff\_jumpSet}, \lean{InBDloc.hausdorffMeasure\_densitySet\_diff\_jumpSet} \\
+jump points have positive lower density: $J_u\subseteq\Theta_u$ & \lean{InBDloc.jumpSetL1\_subset\_densitySet} \\
+$\Theta_u$ and $J_u$ are covered by countably many Lipschitz graphs up to $\mathcal H^{n-1}$-null sets & \lean{InBDloc.exists\_lipGraph\_cover\_densitySet}, \lean{InBDloc.exists\_isCountablyRectifiable\_jumpSetL1} \\
+$w=a$ above a Lipschitz graph $\Gamma$, $b$ below: $w\in BD_{\mathrm{loc}}(\R^n)$, $Ew=(a-b)\odot\nu_\Gamma\,\mathcal H^{n-1}\llcorner\Gamma$ & \lean{integral\_twoValued}, \lean{isStrain\_twoValued} \\
+traces $\gamma^\pm$ of $u\in BD_{\mathrm{loc}}(\Omega)$ on the two sides of a Lipschitz graph $\Gamma$, also on half balls, $\mathcal H^{n-1}$-a.e.\ on $\Gamma\cap\Omega$ & \lean{InBDloc.ae\_sideLimit\_sideTrace} \\
+jump formula $Eu\llcorner(\Gamma\cap\Omega)=(\gamma^+-\gamma^-)\odot\nu_\Gamma\,\mathcal H^{n-1}\llcorner(\Gamma\cap\Omega)$ (measure, polar and integral form) & \lean{IsStrain.restrict\_lipGraph}, \lean{IsStrain.ae\_eq\_jump}, \lean{IsStrain.setIntegral\_lipGraph} \\
+jump part: $Eu\llcorner\Theta_u=(u^+-u^-)\odot\nu_u\,\mathcal H^{n-1}\llcorner\Theta_u$, the same on $J_u$ (measure, polar and integral form) & \lean{IsStrain.restrict\_densitySet}, \lean{IsStrain.ae\_eq\_jumpTensor}, \lean{IsStrain.setIntegral\_jumpTensor} \\
+$|E(u-w)|=|Eu|\llcorner(\Omega\setminus\Gamma)+|(\gamma^+-\gamma^--(a-b))\odot\nu_\Gamma|\,\mathcal H^{n-1}\llcorner(\Gamma\cap\Omega)$ for a two-valued $w$ & \lean{IsStrain.strainMeasure\_sub\_twoValued} \\
+flatness at jump points: $r^{1-n}|E(u-w)|(B_r(x))\to0$ for a graph through $x$ with normal $\nu$ & \lean{InBDloc.ae\_flat\_jump} \\
+$\fint_{B_r(x)}u\to(u^++u^-)/2$ at jump points, to the Lebesgue value outside $D(u)$ & \lean{InBDloc.tendsto\_setAverage\_ball\_of\_halfBall}, \lean{InBDloc.tendsto\_setAverage\_ball\_of\_notMem} \\
+$|Eu|=|e(u)|\,dx+|Eu|\llcorner J_u+|E^cu|$; $|E^cu|$ vanishes on $\mathcal H^{n-1}$-$\sigma$-finite sets & \lean{InBDloc.strainMeasure\_eq\_add\_add}, \lean{InBDloc.strainCantor\_eq\_zero\_of\_sigmaFinite} \\
+$SBD$, $SBD^p$: $|Eu|=|e(u)|\,dx+|Eu|\llcorner J_u$; criterion; two-valued fields are in $SBD^p$ & \lean{IsSBD.strainMeasure\_eq}, \lean{InBD.isSBD\_of\_concentrated}, \lean{isSBDp\_twoValued} \\
+slicing: $u^\xi_y\in BV$ for a.e.\ $y$, $\langle Eu\,\xi,\xi\rangle(B)=\int Du^\xi_y(B^\xi_y)\,dy$, $|\langle Eu\,\xi,\xi\rangle|(B)=\int|Du^\xi_y|(B^\xi_y)\,dy$ & \lean{InBD.ae\_memBV\_slice}, \lean{InBD.integral\_slice\_deriv}, \lean{InBD.lintegral\_sliceVar} \\
+$\nabla u^\xi_y(t)=\langle e(u)(\Phi(y,t))\xi,\xi\rangle$ for a.e.\ $y$, $t$ & \lean{InBD.ae\_derivDensity\_slice} \\
+slices of $SBD$ fields are $SBV$ & \lean{IsSBD.ae\_isSBV\_slice} \\
+$\langle E^ju\,\xi,\xi\rangle(B)=\int Du^\xi_y((B\cap J_u)^\xi_y)\,dy$, atoms on countable slices of $J_u$ & \lean{InBD.exists\_slice\_jump} \\
+characterization of $BD$ by slices in the directions $e_i+e_j$ & \lean{inBD\_of\_slices} \\
 \bottomrule
 \end{longtable}}
 

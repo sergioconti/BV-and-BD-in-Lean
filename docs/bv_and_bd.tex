@@ -35,6 +35,7 @@
 \usepackage{xcolor}
 \usepackage{booktabs,array,longtable,tikz}
 \usetikzlibrary{positioning,arrows.meta}
+\newcommand{\sub}{\hspace{1.2em}}
 
 \usepackage[backend=biber,style=alphabetic,sorting=anyt,
   maxbibnames=99,giveninits=true,isbn=false,url=false,doi=false]{biblatex}
@@ -81,7 +82,7 @@ Universit\"at Bonn,\\
 \tt{sergio.conti@uni-bonn.de}
 }
 
-\date{19 December 2026}
+\date{20 December 2026}
 
 
 \sloppy
@@ -103,7 +104,7 @@ names and proof sketches are in the companion document \texttt{bv\_and\_bd\_refe
 %=====================================================================
 \section{Introduction}
 
-The library \texttt{BV} (about 150 files) develops the theory of functions of bounded variation and
+The library \texttt{BV} (about 160 files) develops the theory of functions of bounded variation and
 of sets of finite perimeter, roughly along the lines of the monograph of Ambrosio, Fusco and
 Pallara~\cite{AFP2000} and of Evans--Gariepy~\cite{EvansGariepy1992}: the derivative measure, approximation and compactness, the
 decomposition of $Df$, the classical inequalities, the coarea formula, De Giorgi's structure theory
@@ -114,14 +115,16 @@ Hausdorff measure, and the Besicovitch--Federer projection theorem in codimensio
 
 This library was generated as an ingredient for other projects I am working on. Since it covers basic material which might be useful to many other people I decided to make it public separately. I expect it to keep growing as more general theorems on the topic are needed.
 
-The library \texttt{BD} (18 files) builds on \texttt{BV} and develops functions of bounded
+The library \texttt{BD} (30 files) builds on \texttt{BV} and develops functions of bounded
 deformation on $\R^n$: the symmetrized derivative $Eu$, null sets and lower semicontinuity of $|Eu|$,
-the Korn--Poincar\'e inequality, and the fact that $\mathcal H^{n-1}$-almost every point where $|Eu|$ has
-positive upper $(n-1)$-dimensional density is a jump point of $u$.
+the Korn--Poincar\'e inequality, traces on Lipschitz graphs, the fact that $\mathcal H^{n-1}$-almost every point
+where $|Eu|$ has positive upper $(n-1)$-dimensional density is a jump point of $u$, the rectifiability of the
+jump set and the jump formula, the decomposition of $Eu$ into absolutely continuous, jump and Cantor parts,
+the spaces $SBD$ and $SBD^p$, and slicing.
 
 Everything is formally proved: there is no \texttt{sorry}, and the only axioms are the three
 standard ones of Lean and Mathlib (\lean{propext}, \lean{Classical.choice}, \lean{Quot.sound}).
-The libraries contain about $2000$ declarations in about $40\,000$ lines.
+The libraries contain more than $2200$ declarations in about $48\,000$ lines.
 
 The key results are contained in the files
 \texttt{BV/Main.lean}  and \texttt{BD/Main.lean} and summarized in Section~\ref{sec:results}. For a selection of easy-to-understand statements
@@ -145,11 +148,12 @@ otherwise.
 \subsection{What to read first: the showcase}\label{sec:showcase}
 For a first look, the separate library \texttt{Showcase} contains a selection of key results phrased in a way that is easy to read directly.
 \texttt{Showcase/Statements.lean} imports only Mathlib, defines total variation, perimeter, points
-of density $\frac12$, approximate discontinuity and jump points from scratch on $\R^n$, and states
-six main results (derivative measure, coarea, De Giorgi--Federer with Gauss--Green,
-Federer--Vol'pert, Besicovitch--Federer, relative isoperimetric inequality) with Mathlib's Hausdorff
-measure \lean{μHE[n - 1]}. \texttt{Showcase/Proofs.lean} derives them from the library and prints
-their axioms.
+of density $\frac12$, approximate discontinuity and jump points, and for $BD$ the representation
+$Eu=\sigma\mu$, from scratch on $\R^n$, and states seven main results (derivative measure, coarea,
+De Giorgi--Federer with Gauss--Green, Federer--Vol'pert, Besicovitch--Federer, relative
+isoperimetric inequality, and the jump set and jump part of $Eu$ for $u\in BD(\Omega)$) with
+Mathlib's Hausdorff measure \lean{μHE[n - 1]}. \texttt{Showcase/Proofs.lean} derives them from the
+libraries and prints their axioms.
 
 \texttt{Showcase/Glossary.lean} bridges the two: it characterizes every notion of the library that
 occurs in a statement of \texttt{BV/Main.lean} in plain Mathlib terms (chosen objects such as $|Df|$,
@@ -216,12 +220,17 @@ On bounded Lipschitz domains, $f\in BV(\Omega)$ has a trace at $\mathcal H^{n-1}
 the Gauss--Green formula with boundary term (\lean{gaussGreen\_trace}),
 $|D(f1_\Omega)|=|Df|+|\tr f|\,\mathcal H^{n-1}\llcorner\partial\Omega$, and an extension operator
 $BV(\Omega)\to BV(\R^n)$ with $|D(Tf)|(\partial\Omega)=0$ (\lean{exists\_extension}).
+For the region $U$ above a Lipschitz graph $\Gamma$, $D1_U=\nu_\Gamma\,\mathcal H^{n-1}\llcorner\Gamma$ with the
+unit normal $\nu_\Gamma$ of the graph (\lean{gaussGreen\_subgraph}), and in a chart $\Psi$ adapted to $\Gamma$ in a
+transversal direction $\xi$ the area formula $(y\mapsto\Psi(y,0))_\#\,dy=\langle\nu_\Gamma,\xi\rangle\,\mathcal H^{n-1}\llcorner\Gamma$
+holds (\lean{map\_graphChart}).
 
 For a direction $v$ and the slices $f^y(t)=f(y+tv)$, $y\perp v$: for a.e.\ $y$, $f^y\in BV$ of the
 slice of $\Omega$, and $D_vf(B)=\int Df^y(B^y)\,dy$, $|D_vf|(B)=\int|Df^y|(B^y)\,dy$
 (\lean{ae\_memBV\_slice}, \lean{lineDerivMeasure\_eq\_integral\_slice},
 \lean{lintegral\_varPush\_slice}). Conversely, integrability of the variations of the slices in
-the directions of a basis implies $f\in BV$ (\lean{memBV\_of\_slices}).
+the directions of a basis implies $f\in BV$ (\lean{memBV\_of\_slices}). The disintegration uses only that $D_vf$
+is a measure (\lean{HasDirDeriv}), which is how it applies to fields of bounded deformation.
 
 If $A$ is purely $(n-1)$-unrectifiable with $\mathcal H^{n-1}(A)<\infty$, then its orthogonal
 projection onto $v^\perp$ is $\mathcal H^{n-1}$-null for a.e.\ $v$ (Besicovitch--Federer,
@@ -243,19 +252,56 @@ For $u\colon\R^n\to\R^n$ and open $\Omega$, $Eu$ is the symmetric part of the di
 derivative, $u\in BD(\Omega)$ if $u\in L^1(\Omega)$ and $Eu$ is a finite measure; $|Eu|$ is taken
 with the Frobenius norm (namespace \lean{BD}, files in \texttt{BD/}; the names below refer to
 \texttt{BD/Main.lean}, namespace \lean{BD.Main}). The library proves that
-$|Eu|$ vanishes on $\mathcal H^{n-1}$-null sets (\lean{strainMeasure\_eq\_zero\_of\_hausdorff}), lower
-semicontinuity of $|Eu|$ under $L^1$ convergence (\lean{lowerSemicontinuous}), the Korn--Poincar\'e inequality on balls
+$|Eu|$ vanishes on $\mathcal H^{n-1}$-null sets (\lean{strainMeasure\_eq\_zero\_of\_hausdorff}), that $|Eu|$
+is lower semicontinuous under $L^1$ convergence (\lean{lowerSemicontinuous}), and the Korn--Poincar\'e inequality on balls
 \[
   \inf_{\rho\text{ rigid}}\int_{B_t}|u-\rho|\,dx\le C\,t\,|Eu|(B_t)
 \]
 (\lean{korn\_poincare}; with a direct proof, without compactness and without Korn's inequality in
-$L^p$), and that $\mathcal H^{n-1}$-almost every point of the set $\Theta_u$ where $|Eu|$ has positive upper
+$L^p$).
+
+\emph{The jump set.} $\mathcal H^{n-1}$-almost every point of the set $\Theta_u$ where $|Eu|$ has positive upper
 $(n-1)$-density is a jump point of $u$, i.e.\ $\mathcal H^{n-1}(\Theta_u\setminus J_u)=0$
 (\lean{hausdorffMeasure\_densitySet\_diff\_jumpSet}; Kohn~\cite{Kohn1979},
 Ambrosio--Coscia--Dal Maso~\cite[Prop.~3.5]{ACD1997}).
 Its proof uses the Besicovitch--Federer theorem, one-sided traces on Lipschitz graphs, and the
 fact that $|Eu|$ vanishes on sets whose projections are null in a dense set of directions
 (\lean{strainMeasure\_eq\_zero\_of\_projection}).
+Conversely, jump points have positive density, $J_u\subseteq\Theta_u$ (\lean{jumpSetL1\_subset\_densitySet}, by
+Korn--Poincar\'e), and $\Theta_u$ and $J_u$ are covered by countably many Lipschitz graphs up to
+$\mathcal H^{n-1}$-null sets, for $u\in BD_{\mathrm{loc}}(\Omega)$ (\lean{exists\_lipGraph\_cover\_densitySet},
+\lean{exists\_isCountablyRectifiable\_jumpSetL1}).
+
+\emph{Traces and the jump part.} A field equal to $a$ above a Lipschitz graph $\Gamma$ and to $b$ below it is in $BD_{\mathrm{loc}}(\R^n)$ with
+$Ew=(a-b)\odot\nu_\Gamma\,\mathcal H^{n-1}\llcorner\Gamma$ (\lean{isStrain\_twoValued}). For
+$u\in BD_{\mathrm{loc}}(\Omega)$ and a Lipschitz graph $\Gamma$, $u$ has traces $\gamma^\pm$ on the two sides at
+$\mathcal H^{n-1}$-a.e.\ point of $\Gamma\cap\Omega$ (\lean{sideLimit\_sideTrace}), and the jump formula
+$Eu\llcorner(\Gamma\cap\Omega)=(\gamma^+-\gamma^-)\odot\nu_\Gamma\,\mathcal H^{n-1}\llcorner(\Gamma\cap\Omega)$ holds
+(\lean{restrict\_lipGraph}, \lean{ae\_eq\_jump}, \lean{setIntegral\_lipGraph}).
+Gluing over the graphs that cover $\Theta_u$ gives the jump part of $Eu$: the tensor $(u^+-u^-)\odot\nu_u$ is
+well defined at every jump point, and
+$Eu\llcorner\Theta_u=(u^+-u^-)\odot\nu_u\,\mathcal H^{n-1}\llcorner\Theta_u$, the same on $J_u$
+(\lean{restrict\_densitySet}, \lean{ae\_eq\_jumpTensor}, \lean{setIntegral\_jumpTensor}).
+Subtracting a two-valued field cancels the jump on $\Gamma$: $|E(u-w)|=|Eu|\llcorner(\Omega\setminus\Gamma)+
+|(\gamma^+-\gamma^--(a-b))\odot\nu_\Gamma|\,\mathcal H^{n-1}\llcorner(\Gamma\cap\Omega)$ (\lean{strainMeasure\_sub\_twoValued}); hence the
+strain is flat at $\mathcal H^{n-1}$-a.e.\ jump point, $r^{1-n}|E(u-w)|(B_r(x))\to0$ for a graph through $x$ and the
+two-valued field of the jump data (\lean{flat\_jump}), and the ball averages converge to $(u^++u^-)/2$ at jump points
+(\lean{tendsto\_setAverage\_ball\_of\_jump}).
+
+\emph{Decomposition.} Altogether $|Eu|=|e(u)|\,dx+|Eu|\llcorner J_u+|E^cu|$, where the Cantor part $E^cu$ is singular with respect to Lebesgue measure and
+vanishes on $\mathcal H^{n-1}$-$\sigma$-finite sets (\lean{strainMeasure\_eq\_add\_add}, \lean{strainCantor\_eq\_zero\_of\_sigmaFinite}).
+This gives the spaces $SBD(\Omega)$ ($E^cu=0$) and $SBD^p(\Omega)$ ($e(u)\in L^p$, $\mathcal H^{n-1}(J_u)<\infty$), with
+$|Eu|=|e(u)|\,dx+|Eu|\llcorner J_u$ on $SBD$ (\lean{strainMeasure\_eq\_of\_isSBD}, \lean{isSBDp\_twoValued}).
+
+\emph{Slicing.} The slicing theorem of \texttt{BV} needs only that the derivative in one direction is a measure; since
+$D_\xi(u\cdot\xi)=\langle Eu\,\xi,\xi\rangle$, for a.e.\ $y\perp\xi$ the slice $t\mapsto\langle u(y+t\xi),\xi\rangle$ is in $BV$, with
+$\langle Eu\,\xi,\xi\rangle(B)=\int Du^\xi_y(B^\xi_y)\,dy$ and $|\langle Eu\,\xi,\xi\rangle|(B)=\int|Du^\xi_y|(B^\xi_y)\,dy$
+(\lean{ae\_memBV\_slice}, \lean{integral\_slice\_deriv}, \lean{lintegral\_varPush\_slice}), and the absolutely continuous part of
+$Du^\xi_y$ has the density $\langle e(u)\xi,\xi\rangle$ along the slice (\lean{ae\_derivDensity\_slice}); the jump part of $\langle Eu\,\xi,\xi\rangle$
+disintegrates into atoms of $Du^\xi_y$ on the countable slices of $J_u$ (\lean{exists\_slice\_jump}), and for $u\in SBD$ almost every
+slice is in $SBV$ (\lean{ae\_isSBV\_slice}); conversely, slices with integrable
+variation in the directions $e_i+e_j$ characterize $BD$ (\lean{inBD\_of\_slices}).
+
 %=====================================================================
 \section{Setting and conventions}
 \label{sec:setting}
@@ -293,39 +339,51 @@ approximate limit.
 %=====================================================================
 \section{Structure}\label{sec:structure}
 
-The libraries are organized by mathematical content. Each directory of \texttt{BV/} is a layer;
-files only import files of the same or of lower layers (Figure~\ref{fig:layers}). A larger topic
+The libraries are organized by mathematical content. Each directory of \texttt{BV/} and of \texttt{BD/} is a layer;
+files only import files of the same or of lower layers (Figure~\ref{fig:layers}); \texttt{BD} may import \texttt{BV}, never
+the other way round. A larger topic
 has a subdirectory and a file of the same name with its main theorem (for instance
 \texttt{DeGiorgi/BlowUp/} and \texttt{DeGiorgi/BlowUp.lean}).
 
 \begin{center}
 \small
-\begin{tabular}{@{}>{\ttfamily}l p{0.7\textwidth}@{}}
+\begin{tabular}{@{}>{\ttfamily}l p{0.67\textwidth}@{}}
 \toprule
 \normalfont Directory & Contents \\
 \midrule
-ForMathlib & results without $BV$ content: Jordan decomposition and Riesz representation of
+\normalfont\texttt{BV/} & functions of bounded variation (layers in Figure~\ref{fig:layers}\,(a)): \\
+\sub ForMathlib & results without $BV$ content: Jordan decomposition and Riesz representation of
   order-bounded functionals, Hahn--Banach through a linear map, measure approximation, \dots \\
-GMT & geometric measure theory without $BV$: approximate limits, isodiametric inequality,
+\sub GMT & geometric measure theory without $BV$: approximate limits, isodiametric inequality,
   normalization of Hausdorff measure, densities, rectifiable sets, Lipschitz graphs, the
   Besicovitch--Federer projection theorem \\
-Basic & weak derivatives, $V(f,\Omega)$, the derivative measure $Df$, $|Df|(\Omega)=V(f,\Omega)$ \\
-Approx, Space & mollification, strict approximation; the Banach space $BV(\Omega)$, compactness \\
-Decomposition & Lebesgue and polar decomposition, Cantor and jump parts, $SBV$, $W^{1,1}$ \\
-Inequalities & Poincar\'e, Sobolev, Sobolev--Poincar\'e, Lipschitz maps, approximate
+\sub Basic & weak derivatives, $V(f,\Omega)$, the derivative measure $Df$, $|Df|(\Omega)=V(f,\Omega)$ \\
+\sub Approx, Space & mollification, strict approximation; the Banach space $BV(\Omega)$, compactness \\
+\sub Decomposition & Lebesgue and polar decomposition, Cantor and jump parts, $SBV$, $W^{1,1}$ \\
+\sub Inequalities & Poincar\'e, Sobolev, Sobolev--Poincar\'e, Lipschitz maps, approximate
   differentiability \\
-Perimeter & sets of finite perimeter, relative isoperimetric inequality, coarea formulas \\
-DeGiorgi & reduced boundary, blow-up, rectifiability, structure theorem, Gauss--Green, Federer \\
-Fine & Federer--Vol'pert theorem and jump part of $Df$ for bounded functions \\
-Vector & vector-valued functions: components, Frobenius total variation, polar decomposition \\
-Chain & Lipschitz composition, Vol'pert's chain rule (scalar and vector-valued), unbounded
+\sub Perimeter & sets of finite perimeter, relative isoperimetric inequality, coarea formulas \\
+\sub DeGiorgi & reduced boundary, blow-up, rectifiability, structure theorem, Gauss--Green, Federer \\
+\sub Fine & Federer--Vol'pert theorem and jump part of $Df$ for bounded functions \\
+\sub Vector & vector-valued functions: components, Frobenius total variation, polar decomposition \\
+\sub Chain & Lipschitz composition, Vol'pert's chain rule (scalar and vector-valued), unbounded
   functions \\
-Trace & Lipschitz domains, traces, Gauss--Green with traces, extension \\
-Slicing & one-dimensional slices and the characterization of $BV$ by slices \\
-SBV & Ambrosio's closure and compactness theorems \\
+\sub Trace & Lipschitz domains, traces, Gauss--Green with traces, the region above a Lipschitz graph,
+  extension \\
+\sub Slicing & one-dimensional slices and the characterization of $BV$ by slices \\
+\sub SBV & Ambrosio's closure and compactness theorems \\
+\sub Main.lean & the main theorems on $\R^n$ (namespace \lean{BV.Euclidean}) \\
 \midrule
-\normalfont\texttt{BD/} & functions of bounded deformation \\
-\normalfont\texttt{Showcase/} & six main results stated in plain Mathlib \\
+\normalfont\texttt{BD/} & functions of bounded deformation (layers in Figure~\ref{fig:layers}\,(b)): \\
+\sub Defs.lean, Basic & definitions, uniqueness of $Eu$, operations, null sets, lower semicontinuity, two-valued fields \\
+\sub KornPoincare & the Korn--Poincar\'e inequality \\
+\sub Trace & one-sided traces on Lipschitz graphs \\
+\sub Jump & the jump set, its rectifiability, the jump formula, flatness at jump points \\
+\sub Decomposition.lean, SBD & $Eu=e(u)\,dx+E^ju+E^cu$; $SBD$ and $SBD^p$ \\
+\sub Slicing & slicing, fine properties of slices, characterization of $BD$ by slices \\
+\sub Main.lean & the main results (namespace \lean{BD.Main}) \\
+\midrule
+\normalfont\texttt{Showcase/} & seven main results stated in plain Mathlib \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -368,12 +426,40 @@ SBV & Ambrosio's closure and compactness theorems \\
 \draw[dep] (ch) -- (trc);
 \draw[dep] (ch) -- (sbv);
 \draw[dep] (dg) -- (sl);
-\end{tikzpicture}
-\caption{Layers of the library \texttt{BV}; an arrow $X\to Y$ means that files in $Y$ import files in
-$X$ (arrows implied by transitivity are omitted). The library \texttt{BD} (not shown) builds on part
-of \texttt{BV}: it imports files from \texttt{Basic}, \texttt{GMT} and \texttt{Slicing} (and through
-them from \texttt{ForMathlib}, \texttt{Decomposition} and \texttt{DeGiorgi}), but nothing from
-\texttt{Fine}, \texttt{Vector}, \texttt{Chain}, \texttt{Trace} or \texttt{SBV}.}
+\end{tikzpicture}\\[3pt]
+{\small (a) \texttt{BV}}\\[12pt]
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, font=\ttfamily\small, inner sep=3pt},
+  dep/.style={-{Stealth[length=2mm]}}]
+\node[box] (d) at (0,0) {Defs};
+\node[box] (b) at (1.8,0) {Basic};
+\node[box] (k) at (4.2,0.6) {KornPoincare};
+\node[box] (t) at (4.2,-0.6) {Trace};
+\node[box] (j) at (6.6,0) {Jump};
+\node[box] (dc) at (9.3,0) {Decomposition};
+\node[box] (s) at (11.9,0.6) {SBD};
+\node[box] (sl) at (11.9,-0.6) {Slicing};
+\node[box] (m) at (13.9,0) {Main};
+\node[box, dashed] (bv) at (0,1.2) {BV};
+\draw[dep] (d) -- (b);
+\draw[dep, dashed] (bv) -- (b);
+\draw[dep] (b) -- (k);
+\draw[dep] (b) -- (t);
+\draw[dep] (k) -- (j);
+\draw[dep] (t) -- (j);
+\draw[dep] (j) -- (dc);
+\draw[dep] (dc) -- (s);
+\draw[dep] (dc) -- (sl);
+\draw[dep] (s) -- (m);
+\draw[dep] (sl) -- (m);
+\end{tikzpicture}\\[3pt]
+{\small (b) \texttt{BD}}
+\caption{Layers of the libraries \texttt{BV} (a) and \texttt{BD} (b); an arrow $X\to Y$ means that files in $Y$
+import files in $X$ (arrows implied by transitivity are omitted). In (b), \texttt{Decomposition.lean} and \texttt{Main.lean} are
+files, the other boxes directories of \texttt{BD/}; the dashed arrow stands for the imports from \texttt{BV}: files in
+\texttt{BD/Basic} import files from \texttt{Basic}, \texttt{GMT}, \texttt{DeGiorgi}, \texttt{Slicing} and \texttt{Trace} (and through
+them from all directories of \texttt{BV} except \texttt{SBV}), and later layers import further files of \texttt{GMT} and
+\texttt{Slicing}.}
 \label{fig:layers}
 \end{figure}
 

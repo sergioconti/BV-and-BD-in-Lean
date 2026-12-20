@@ -3,7 +3,7 @@ Copyright (c) 2026 Sergio Conti. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sergio Conti
 -/
-import BD.Basic
+import BD.Basic.Basic
 
 /-!
 # Operations on functions of bounded deformation
@@ -15,6 +15,8 @@ with a cutoff function.
 
 * `exists_isStrain_of_add`: if `Eu = a κ₁ + b κ₂` then `Eu` has a polar decomposition and
   `|Eu| ≤ |a| κ₁ + |b| κ₂`.
+* `InBDloc.inBD_ball`: `BD_loc(Ω) ⊆ BD(B)` for balls `B` with closure in `Ω`.
+* `InBDloc.densitySet_inter_subset`: `Θ_u` is defined locally.
 * `InBDloc.restrict`, `inBDloc_of_contDiff`, `IsRigid.inBDloc`, `InBDloc.add`, `InBDloc.sub`,
   `InBDloc.cutoff`.
 -/
@@ -196,6 +198,27 @@ theorem InBDloc.restrict {Ω' : Set (E n)} (hΩ : IsOpen Ω) (hΩ' : IsOpen Ω')
   have := hσ.restrict hΩ' h
   exact ⟨⟨hu.1.mono_set h, _, _, this⟩, strainMeasure_eq hΩ' this⟩
 
+/-- `BD_loc(Ω) ⊆ BD(B_r(z))` if `\bar B_r(z) ⊆ Ω`. -/
+theorem InBDloc.inBD_ball (hΩ : IsOpen Ω) (hu : InBDloc Ω u) {z : E n} {r : ℝ}
+    (h : closedBall z r ⊆ Ω) : InBD (ball z r) u := by
+  obtain ⟨σ, hσ⟩ := hu.exists_density hΩ
+  obtain ⟨r1, r2⟩ := hu.restrict hΩ isOpen_ball (ball_subset_closedBall.trans h)
+  refine ⟨(hu.1.integrableOn_compact_subset h (isCompact_closedBall _ _)).mono_set
+    ball_subset_closedBall, r1.2, ?_⟩
+  rw [r2, Measure.restrict_apply_univ]
+  exact (measure_mono ball_subset_closedBall).trans_lt
+    (hσ.finite_on_compacts _ h (isCompact_closedBall _ _))
+
+/-- `Θ_u` is defined locally: `Θ_u ∩ B ⊆ Θ_{u|B}` for open `B ⊆ Ω`. -/
+theorem InBDloc.densitySet_inter_subset (hΩ : IsOpen Ω) (hu : InBDloc Ω u) {B : Set (E n)}
+    (hB : IsOpen B) (hBΩ : B ⊆ Ω) : densitySet Ω u ∩ B ⊆ densitySet B u := by
+  rintro x ⟨⟨_, h⟩, hxB⟩
+  refine ⟨hxB, h.trans_le (le_of_eq (limsup_congr ?_))⟩
+  obtain ⟨R, hR, hsub⟩ := Metric.isOpen_iff.mp hB x hxB
+  filter_upwards [Ioo_mem_nhdsGT hR] with r hr
+  rw [(hu.restrict hΩ hB hBΩ).2, Measure.restrict_apply measurableSet_ball,
+    inter_eq_left.mpr ((ball_subset_ball hr.2.le).trans hsub)]
+
 theorem InBD.restrict {Ω' : Set (E n)} (hΩ : IsOpen Ω) (hΩ' : IsOpen Ω') (h : Ω' ⊆ Ω)
     (hu : InBD Ω u) : InBD Ω' u := by
   obtain ⟨h1, h2⟩ := hu.inBDloc.restrict hΩ hΩ' h
@@ -219,6 +242,9 @@ theorem IsRigid.contDiff {ρ : E n → E n} (h : IsRigid ρ) : ContDiff ℝ ∞ 
   intro i
   simp only [hρ]
   fun_prop
+
+theorem IsRigid.continuous {ρ : E n → E n} (h : IsRigid ρ) : Continuous ρ :=
+  h.contDiff.continuous
 
 theorem IsRigid.symGrad_eq_zero {ρ : E n → E n} (h : IsRigid ρ) (x : E n) : symGrad ρ x = 0 := by
   obtain ⟨A, b, hA, hρ⟩ := h
